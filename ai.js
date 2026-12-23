@@ -1,14 +1,32 @@
 import { facts } from "./game.js";
-const {
-  AI_KEY,
-  AI_MODEL = "gpt-4o-mini",
-  AI_URL = "https://api.openai.com/v1/chat/completions",
-} = process.env;
+const { CF_ACCOUNT_ID, CF_API_TOKEN } = process.env;
+const cloudflare = Boolean(CF_ACCOUNT_ID || CF_API_TOKEN);
+if (
+  cloudflare &&
+  (!/^[a-f0-9]{32}$/i.test(CF_ACCOUNT_ID || "") || !CF_API_TOKEN?.trim())
+) {
+  throw Error("Set both CF_ACCOUNT_ID (32 hex characters) and CF_API_TOKEN.");
+}
+const AI_KEY = cloudflare ? CF_API_TOKEN : process.env.AI_KEY;
+const AI_MODEL = cloudflare
+  ? "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+  : process.env.AI_MODEL || "gpt-4o-mini";
+const AI_URL = cloudflare
+  ? "https://api.cloudflare.com/client/v4/accounts/" +
+    CF_ACCOUNT_ID +
+    "/ai/v1/chat/completions"
+  : process.env.AI_URL || "https://api.openai.com/v1/chat/completions";
+export const provider = cloudflare
+  ? "Cloudflare Workers AI"
+  : AI_KEY
+    ? "OpenAI-compatible"
+    : "local";
 async function model(system, data) {
   if (!AI_KEY) return "";
   try {
     const response = await fetch(AI_URL, {
       method: "POST",
+      redirect: "error",
       signal: AbortSignal.timeout(4000),
       headers: {
         Authorization: "Bearer " + AI_KEY,
@@ -17,7 +35,7 @@ async function model(system, data) {
       body: JSON.stringify({
         model: AI_MODEL,
         temperature: 0,
-        max_tokens: 80,
+        max_tokens: 40,
         messages: [
           { role: "system", content: system },
           { role: "user", content: JSON.stringify(data) },
@@ -27,7 +45,10 @@ async function model(system, data) {
     if (!response.ok) throw Error(String(response.status));
     return (await response.json()).choices[0].message.content.trim();
   } catch (e) {
-    console.warn("AI unavailable", e.message);
+    console.warn(
+      "AI unavailable",
+      /^\d{3}$/.test(e.message) ? e.message : "request failed",
+    );
     return "";
   }
 }

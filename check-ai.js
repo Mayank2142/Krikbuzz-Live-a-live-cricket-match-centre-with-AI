@@ -1,8 +1,10 @@
-import { answer, moderate, enrich } from "./ai.js";
+import { answer, moderate, enrich, provider } from "./ai.js";
 import { play, start, facts } from "./game.js";
 import assert from "node:assert/strict";
-if (!process.env.AI_KEY)
-  throw Error("Set AI_KEY in .env before the live provider check.");
+if (provider === "local")
+  throw Error(
+    "Set CF_ACCOUNT_ID and CF_API_TOKEN in .env before the live provider check.",
+  );
 const b = play(start(), 1, 4);
 assert.equal(await moderate("Lovely cricket today!"), true);
 assert.equal(
@@ -29,4 +31,4 @@ assert.ok(
       x.summary.title !== "Innings complete",
   ),
 );
-console.log("Live provider checks passed");
+console.log(provider, "live checks passed");

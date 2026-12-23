@@ -2,7 +2,7 @@
 
 ## Public deployment and evaluation
 
-[Open the live match](https://krikbuzz-live-t0rm.onrender.com). The deployed application revision is `02b06a5`. Subsequent test and documentation commits do not change the running application. The existing Singapore web and Key Value services use free plans. The active Atlas free cluster uses a dedicated user scoped to the application database and cluster. Its access list includes the two shared Render egress ranges. The application needs the private environment values on Render. Never put them in repository files.
+[Open the live match](https://krikbuzz-live-t0rm.onrender.com). The initial public measurements below were recorded on application revision `02b06a5`. See the [connection fallback guide](docs/ENGINEERING.md#connection-fallback) for subsequent recovery behavior. The existing Singapore web and Key Value services use free plans. The active Atlas free cluster uses a dedicated user scoped to the application database and cluster. Its access list includes the two shared Render egress ranges. The application needs the private environment values on Render. Never put them in repository files.
 
 | Area | Observed on the public service |
 | --- | --- |

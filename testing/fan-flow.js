@@ -1,3 +1,4 @@
+import { verifyFallback } from "./fallback.js";
 import { chromium } from "playwright-core";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { spawn } from "node:child_process";
@@ -93,6 +94,7 @@ try {
   await button("Sign out everywhere").click();
   await button("Sign in").waitFor();
   assert.deepEqual(errors, []);
+  await verifyFallback(browser, url);
   const stalled = await browser.newPage();
   stalled.on("pageerror", (e) => errors.push(e.message));
   let connections = 0,

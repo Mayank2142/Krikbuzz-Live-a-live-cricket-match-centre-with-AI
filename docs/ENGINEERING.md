@@ -10,6 +10,14 @@ With the demo running, use `npm run test:visuals` in Edge or Chrome with softwar
 
 The browser loads Three.js when a scene approaches the viewport. The two GLBs use baked vertex colours without texture downloads. Regenerate them with `node tools/models.js` and the Lottie JSON with `node tools/vector-art.js`. Framer Motion handles interface transitions and GSAP ScrollTrigger reveals the field. The delivery sequence seeds illustrative geometry only. Scoring and AI use the stored match record.
 
+## Connection fallback
+
+The live scoreboard normally receives deliveries over WebSocket. If the browser cannot open the socket, loses the connection, detects a gap or sees no ball for 6.5 seconds, it switches to **Live · HTTP backup**. The browser polls stored deliveries in batches of at most 60, about every 800 ms while visible or three seconds in a hidden tab. Chat, standings, recent commentary and the latest innings summary refresh about every five seconds. Network latency and background throttling can lengthen these intervals.
+
+Both transports use one sequence cursor. A replacement socket must deliver a valid ball before polling stops. When HTTP fails too, the last score stays visible with its timestamp and the client retries with backoff. A fresh browser without a cached score must wait for the service. Backup reads do not bypass authentication, replay writes or simulate unrecorded balls. A database outage or sleeping host still pauses fresh data.
+
+Run `node testing/fan-flow.js` after building to simulate a blocked WebSocket, a network outage, recovery, and a silent connection with storage disabled.
+
 ## Architecture
 
 ```mermaid

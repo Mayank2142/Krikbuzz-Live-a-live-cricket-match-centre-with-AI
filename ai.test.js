@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { start, play, facts } from "./game.js";
+test("provider boundary, untrusted outputs and failure handling", async (t) => {
+  process.env.AI_KEY = "fixture";
+  process.env.AI_URL = "https://fixture.invalid/v1/chat/completions";
+  const { enrich, answer, moderate } = await import("./ai.js");
+  const replies = [
+    "top",
+    "999 runs",
+    "SAFE",
+    "BLOCK",
+    "invalid",
+    "Four for Rohan!",
+    "An innings closes",
+    "Made up 99 runs",
+  ];
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    assert.equal(url, process.env.AI_URL);
+    assert.equal(opts.headers.Authorization, "Bearer fixture");
+    const content = replies.shift();
+    return content
+      ? Response.json({ choices: [{ message: { content } }] })
+      : new Response(null, { status: 503 });
+  });
+  const ball = play(start(), 1, 4),
+    s = ball.score;
+  assert.equal(await answer("leader?", s), facts(s).top);
+  assert.equal(await answer("weather?", s), facts(s).unknown);
+  assert.equal(await moderate("Good cricket"), true);
+  assert.equal(await moderate("bad content"), false);
+  assert.equal(await moderate("malformed"), null);
+  const updates = [];
+  await enrich({ ...ball, score: { ...s, ended: true } }, (x) =>
+    updates.push(x),
+  );
+  assert.equal(updates[0].commentary, "Four for Rohan!");
+  assert.equal(updates[1].summary.highlights.length, 3);
+  await enrich(ball, (x) => updates.push(x));
+  assert.equal(updates.length, 2);
+  assert.equal(await moderate("provider outage"), null);
+  assert.equal(replies.length, 0);
+});

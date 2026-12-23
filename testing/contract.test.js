@@ -89,6 +89,15 @@ test(
     };
     assert.equal((await api("auth/signup", account)).user.role, "fan");
     token = (await api("auth/login", account)).token;
+    assert.equal((await api("auth/me")).user.role, "fan");
+    const sessions = (await api("auth/sessions")).sessions;
+    assert.equal(sessions.length, 2);
+    assert.equal(sessions.filter((x) => x.current).length, 1);
+    assert.ok(!JSON.stringify(sessions).includes(token));
+    await api("auth/logout-all", {});
+    await api("auth/me", undefined, 401);
+    token = (await api("auth/login", account)).token;
+    await api("auth/signup", { ...account, name: "\u200b" }, 400);
     await api(match + "simulate", {}, 403);
     await api(match + "ask", { question: "who is the top scorer?" }).then((x) =>
       assert.ok(x.answer),

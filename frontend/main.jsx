@@ -260,8 +260,19 @@ function App() {
       D(false);
     }
   }
+  useEffect(() => {
+    function sync(e) {
+      if (e.key === "session" || e.key === null) {
+        U(read("session")?.user);
+        P(null);
+        setStats(null);
+      }
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
   function logout() {
-    localStorage.removeItem("session");
+    cache("session", null);
     P(null);
     setStats(null);
     U(null);
@@ -274,7 +285,7 @@ function App() {
         "/api/auth/" + (signup ? "signup" : "login"),
         data,
       );
-      localStorage.setItem("session", JSON.stringify(session));
+      cache("session", session);
       U(session.user);
       dialog.current.close();
       e.target.reset();

@@ -2,7 +2,7 @@ import { compact, situation } from "../shared/stats.js";
 import { sequence } from "./sequence.js";
 import express from "express";
 import helmet from "helmet";
-import { rateLimit } from "express-rate-limit";
+import { limit } from "./limits.js";
 import { createServer } from "node:http";
 import { auth, mountAuth } from "./auth.js";
 import { valid } from "../shared/validation.js";
@@ -63,6 +63,10 @@ app.get("/api/ready", async (req, res) => {
   const m = await matches.findOne(demo, { projection: { due: 1 } });
   const ok = !!m && Date.now() - m.due < 5000;
   res.status(ok ? 200 : 503).json({ status: ok ? "ready" : "stale" });
+});
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
 });
 mountAuth(app);
 app.get("/api/matches", async (req, res) => {
@@ -221,21 +225,15 @@ api.post("/chat", auth, async (req, res) => {
   emit(message);
   res.json(message);
 });
-api.post(
-  "/ask",
-  rateLimit({ limit: 40, windowMs: 60000 }),
-  async (req, res) => {
-    const q = req.body?.question;
-    check(valid(q, 300), 400, "Enter a short question.");
-    const { score, seq } = await matches.findOne(demo);
-    res.json({
-      answer: await answer(q, score, () =>
-        deliveriesThrough(score.innings, seq),
-      ),
-      seq,
-    });
-  },
-);
+api.post("/ask", limit("ask", 40), async (req, res) => {
+  const q = req.body?.question;
+  check(valid(q, 300), 400, "Enter a short question.");
+  const { score, seq } = await matches.findOne(demo);
+  res.json({
+    answer: await answer(q, score, () => deliveriesThrough(score.innings, seq)),
+    seq,
+  });
+});
 async function advance(force) {
   const b = await tick(force);
   if (!b) return;
@@ -262,7 +260,11 @@ app.use((err, req, res, next) => {
     return res
       .status(409)
       .json({ error: "Email or prediction already registered." });
-  if (!err.status) console.error(err);
+  if (err.status === 429 && !res.hasHeader("Retry-After"))
+    res.set("Retry-After", "10");
+  if (err.type === "entity.parse.failed")
+    return res.status(400).json({ error: "Invalid JSON" });
+  if (!err.status) console.error("Request failed", err.name);
   res
     .status(err.status || 500)
     .json({ error: err.status ? err.message : "Service unavailable" });

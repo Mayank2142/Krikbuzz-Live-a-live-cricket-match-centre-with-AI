@@ -1,5 +1,7 @@
 const root = "/api/matches/demo/";
+let memorySession;
 export function read(k) {
+  if (k === "session" && memorySession !== undefined) return memorySession;
   try {
     return JSON.parse(localStorage.getItem(k) || "null");
   } catch {
@@ -7,11 +9,14 @@ export function read(k) {
   }
 }
 export function cache(k, value) {
+  if (k === "session") memorySession = undefined;
   try {
     if (value == null) localStorage.removeItem(k);
     else localStorage.setItem(k, JSON.stringify(value));
   } catch {
-    /* Quota or private browsing must not interrupt the live match. */
+    if (k === "session")
+      memorySession =
+        value; /* Quota or private browsing must not interrupt the live match. */
   }
 }
 export async function api(path, data, method) {

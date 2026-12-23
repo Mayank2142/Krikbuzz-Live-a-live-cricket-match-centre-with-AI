@@ -19,6 +19,10 @@ export function check(ok, status, message) {
 }
 export async function init() {
   await Promise.all([
+    db
+      .collection("usageCounters")
+      .createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
+    sessions.createIndex({ user: 1, expires: -1 }),
     users.createIndex({ email: 1 }, { unique: true }),
     sessions.createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
     balls.createIndex({ matchId: 1, innings: 1, seq: 1 }),

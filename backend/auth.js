@@ -1,6 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
-import { rateLimit } from "express-rate-limit";
+import { limit } from "./limits.js";
 import { users, sessions, check } from "../database/db.js";
 import { valid } from "../shared/validation.js";
 export async function auth(req, res, next) {
@@ -21,7 +21,7 @@ const digest = (t) => createHash("sha256").update(t).digest("hex");
 export function mountAuth(app) {
   const random = () => randomBytes(32).toString("hex");
   const hash = promisify(scrypt);
-  app.use("/api/auth", rateLimit({ windowMs: 60000, limit: 30 }));
+  app.use("/api/auth", limit("auth", 30));
   for (const signup of [true, false])
     app.post("/api/auth/" + (signup ? "signup" : "login"), async (req, res) => {
       const { email, password, name } = req.body || {};
@@ -36,7 +36,13 @@ export function mountAuth(app) {
       const key = email.trim().toLowerCase();
       let u;
       if (signup) {
-        check(valid(name, 40), 400, "Enter a display name.");
+        check(
+          valid(name, 40) &&
+            /[^\p{Cc}\p{Cf}\s]/u.test(name) &&
+            !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name),
+          400,
+          "Enter a display name.",
+        );
         const salt = random();
         u = {
           email: key,
@@ -66,6 +72,27 @@ export function mountAuth(app) {
         user: { id: u._id, email: key, role: u.role, name: u.name },
       });
     });
+  app.get("/api/auth/me", auth, (req, res) => {
+    const { _id: id, email, name, role } = req.user;
+    res.json({ user: { id, email, name, role } });
+  });
+  app.get("/api/auth/sessions", auth, async (req, res) => {
+    const current = digest(req.headers.authorization.slice(7));
+    const rows = await sessions
+      .find({ user: req.user._id, expires: { $gt: new Date() } })
+      .sort({ expires: -1 })
+      .toArray();
+    res.json({
+      sessions: rows.map((x) => ({
+        current: x._id === current,
+        expires: x.expires,
+      })),
+    });
+  });
+  app.post("/api/auth/logout-all", auth, async (req, res) => {
+    await sessions.deleteMany({ user: req.user._id });
+    res.json({ ok: true });
+  });
   app.post("/api/auth/logout", auth, async (req, res) => {
     await sessions.deleteOne({
       _id: digest(req.headers.authorization.slice(7)),

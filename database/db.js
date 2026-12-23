@@ -1,3 +1,4 @@
+import { plan, cadence } from "../shared/reserve.js";
 import { MongoClient } from "mongodb";
 import { play, start, next, points, buckets } from "../backend/game.js";
 export const client = new MongoClient(
@@ -86,11 +87,18 @@ export async function tick(force = false, event) {
   return atomic(async (opts) => {
     const m = await matches.findOneAndUpdate(
       { ...demo, ...(force ? {} : { due: { $lte: Date.now() } }) },
-      { $set: { due: Date.now() + 2300 }, $inc: { seq: 1, version: 1 } },
+      { $inc: { seq: 1, version: 1 } },
       opts,
     );
     if (!m) return;
-    const b = play(m.score, m.seq + 1, event);
+    // Only isolated tests supply an explicit delivery. Admin ticks use the
+    // same committed order as automatic ticks, even after a restart.
+    const pending = event === undefined ? m.reserve || [] : [];
+    const b = play(m.score, m.seq + 1, event ?? pending[0]);
+    b.reserve = pending.length > 1 ? pending.slice(1) : plan(b);
+    const catchingUp =
+      !force && pending.length && !b.complete && !b.score.ended;
+    b.nextAt = (catchingUp ? m.due : b.time) + cadence;
     await balls.insertOne({ ...b }, opts);
     if (b.score.ended && b.innings % 2 === 0)
       await resultsStore.insertOne(
@@ -100,7 +108,14 @@ export async function tick(force = false, event) {
     await jobs.insertOne({ _id: b.seq, due: Date.now(), attempt: 0 }, opts);
     await matches.updateOne(
       demo,
-      { $set: { score: b.score, next: b.next } },
+      {
+        $set: {
+          score: b.score,
+          next: b.next,
+          due: b.nextAt,
+          reserve: b.reserve,
+        },
+      },
       opts,
     );
     const key = { matchId: "demo", innings: b.innings };

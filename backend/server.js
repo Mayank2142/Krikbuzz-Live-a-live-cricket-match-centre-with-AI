@@ -378,9 +378,8 @@ async function loop() {
   if (closing) return;
   let delay = 150;
   try {
-    const started = Date.now();
     const b = await advance(false);
-    if (b) delay = Math.max(50, 2300 - (Date.now() - started));
+    if (b) delay = Math.max(50, b.nextAt - Date.now());
   } catch (e) {
     console.error(e.message);
   }

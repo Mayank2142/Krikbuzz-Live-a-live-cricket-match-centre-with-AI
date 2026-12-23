@@ -58,3 +58,19 @@ With the demo running and Edge installed, run node testing/smoke.js for live and
 | [testing](testing/) | Unit and contract tests, live AI checks, browser tests and load probes |
 
 Run npm commands from the repository root. The local database stays in the ignored .data directory. Vite writes the browser build to dist for Express and Docker.
+
+## Requirement checks
+
+Run npm run build first. The commands below distinguish local tests from checks that require accounts or a deployed origin.
+
+| Area | Command | Coverage |
+| --- | --- | --- |
+| M1–M5 | npm test | Sign-up, login, roles, replay, 50 sockets, legal balls, over boundaries, duplicate picks, points, chat limits and storage |
+| M3 | node testing/reconnect.js | Disconnect, compare replay with HTTP history, then verify two live deliveries and the three-second interval |
+| M5–M6, G2 | npm run check:ai | Live moderation, question scope, generated commentary for nine outcomes and an innings headline with three computed highlights |
+| M3, M6 | npm run check:feed | 50 WebSockets, AI updates, history and mobile rendering |
+| M7 | node testing/fan-flow.js | Two isolated browser sessions, keyboard sign-up, predictions, leaderboard, chat and simulated speech input |
+| G1 | node testing/scale.js | Two local API instances against a dedicated Redis test service as described in DEPLOY.md |
+| Bonus | node testing/smoke.js and node testing/smoke-push.js | Online and offline scorecard plus simulated service worker notification handling |
+
+Set BASE_URL to the public HTTPS origin for reconnect, feed and browser smoke checks. Keep BASE_URL unset for the two-instance local scale check. The fan flow always launches a private temporary database. A real microphone and an actual subscribed device still require manual verification. A sleeping free instance can pause simulation, so a successful local test cannot certify continuous public uptime.

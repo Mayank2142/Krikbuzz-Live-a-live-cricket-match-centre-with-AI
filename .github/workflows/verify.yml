@@ -34,6 +34,7 @@ jobs:
           trap 'kill $demo_pid || true' EXIT
           curl -fsS --retry 30 --retry-all-errors --retry-delay 2 http://localhost:3000/api/ready
           npm run verify:demo
+          node testing/public-deliveries.js
           npm run test:accessibility
   redis:
     if: github.event.repository.private == false

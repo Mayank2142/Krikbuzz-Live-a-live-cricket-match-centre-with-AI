@@ -41,21 +41,45 @@ try {
       await once(ws, "open", { signal: AbortSignal.timeout(10000) });
     }),
   );
+  // All sockets must be open before the server takes the live baseline.
+  // Check replay for continuity, but time only newly committed deliveries.
+  const [{ seq: head }] = await api("");
+  const count = head - seq + 4;
+  assert.ok(count >= 4);
   for (let i = 0; i < 200; i++) {
-    if (sockets.every((w) => w.deliveries.length >= 4) && updates.size) break;
+    if (
+      sockets.every((w) => w.deliveries.length >= count) &&
+      [...updates.keys()].some((id) => id > head)
+    )
+      break;
     await delay(100);
   }
   for (const w of sockets)
     assert.deepEqual(
-      w.deliveries.slice(0, 4).map((b) => b.seq),
-      [1, 2, 3, 4].map((i) => seq + i),
+      w.deliveries.slice(0, count).map((b) => b.seq),
+      Array.from({ length: count }, (_, i) => seq + i + 1),
     );
-  const max = Math.max(
-    ...sockets.flatMap((w) => w.deliveries.slice(1, 4).map((b) => b.delay)),
+  const delays = sockets
+    .flatMap((w) => w.deliveries.slice(count - 4, count).map((b) => b.delay))
+    .sort((a, b) => a - b);
+  const max = delays.at(-1);
+  console.log({
+    seq,
+    head,
+    samples: delays.length,
+    min: delays[0],
+    median: delays[100],
+    p95: delays[189],
+    max,
+  });
+  assert.equal(delays.length, 200);
+  assert.ok(
+    delays[0] >= 0 && max < 1000,
+    "Check clocks and ball delivery latency",
   );
-  assert.ok(max >= 0 && max < 1000, "Check clocks and ball delivery latency");
-  assert.ok(updates.size, "No AI commentary update received");
-  const [id, line] = updates.entries().next().value;
+  const update = [...updates].find(([id]) => id > head);
+  assert.ok(update, "No live AI commentary update received");
+  const [id, line] = update;
   for (const w of sockets) assert.equal(w.lines.get(id), line);
   const { balls } = await api("/demo/balls?since=" + (id - 1));
   assert.equal(balls[0].seq, id);

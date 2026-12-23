@@ -22,6 +22,13 @@ export const provider = cloudflare
   : AI_KEY
     ? "OpenAI-compatible"
     : "local";
+let reserve;
+export function configureAI(budget) {
+  reserve = budget;
+}
+export function usage() {
+  return { provider, counts: counts || {}, retryAt };
+}
 const cache = new Map();
 const limits = { commentary: 210, summary: 20, question: 150, chat: 220 };
 let day,
@@ -49,7 +56,11 @@ async function model(system, data) {
   if (key && cache.has(key)) return cache.get(key);
   if (now < retryAt || (counts[kind] || 0) >= limits[kind]) return "";
   counts[kind] = (counts[kind] || 0) + 1;
-  const pending = request(system, data);
+  const pending = (async () => {
+    if (reserve && !(await reserve("ai:" + kind, limits[kind], 86400000)))
+      return "";
+    return request(system, data);
+  })().catch(() => "");
   if (key) cache.set(key, pending);
   const result = await pending;
   if (key && !result && cache.get(key) === pending) cache.delete(key);
@@ -142,6 +153,10 @@ export async function answer(question, s, load) {
     )
   )
     return options.top;
+  if (
+    /^(kitne runs? chahiye( jeetne ke liye)?|कितने रन चाहिए)$/.test(normalized)
+  )
+    return options.target;
   const specific = await detailAnswer(normalized, s, load);
   if (specific !== null) return specific;
   const key = await model(

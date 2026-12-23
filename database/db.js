@@ -13,6 +13,7 @@ export const [matches, balls, bets, users, sessions, chat] = [
   "sessions",
   "chat",
 ].map((k) => db.collection(k));
+export const jobs = db.collection("aiJobs");
 export const demo = { _id: "demo" };
 export function check(ok, status, message) {
   if (!ok) throw Object.assign(Error(message), { status });
@@ -22,6 +23,7 @@ export async function init() {
     db
       .collection("usageCounters")
       .createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
+    jobs.createIndex({ due: 1 }),
     sessions.createIndex({ user: 1, expires: -1 }),
     users.createIndex({ email: 1 }, { unique: true }),
     sessions.createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
@@ -81,6 +83,7 @@ export async function tick(force = false, event) {
     if (!m) return;
     const b = play(m.score, m.seq + 1, event);
     await balls.insertOne({ ...b }, opts);
+    await jobs.insertOne({ _id: b.seq, due: Date.now(), attempt: 0 }, opts);
     await matches.updateOne(
       demo,
       { $set: { score: b.score, next: b.next } },

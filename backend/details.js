@@ -64,11 +64,16 @@ export async function detailAnswer(q, s, load) {
       );
     }
   }
+  const special =
+    /^(?:who (?:has |has taken |has hit |hit |took )?(?:the )?(?:highest strike rate|most wickets|most sixes)|highest partnership|which was the most expensive over|most expensive over)$/.test(
+      topic,
+    );
   const over =
     /^(?:runs (?:in |from ))?(?:the )?(last (?:completed )?over|(?:this|current) over|over (\d{1,2}))$/.exec(
       topic,
     );
   if (
+    !special &&
     !over &&
     !/^(?:boundaries|fours|sixes|dot balls|extras|wides|no[- ]balls|(?:current )?partnership|last wicket|powerplay(?: score)?)$/.test(
       topic,
@@ -83,6 +88,7 @@ export async function detailAnswer(q, s, load) {
     a.falls.length !== s.wickets
   )
     return unknown;
+  if (special) return leaders(a, s, topic);
   if (over) {
     const o = over[2]
       ? a.overs[Number(over[2]) - 1]
@@ -146,4 +152,54 @@ export async function detailAnswer(q, s, load) {
     count(a.sixes, "six", "sixes") +
     "."
   );
+}
+
+export function leaders(a, s, q) {
+  const best = (rows, value, unit) => {
+    if (!rows.length) return "No recorded figures yet.";
+    const high = Math.max(...rows.map(value));
+    return (
+      rows
+        .filter((r) => value(r) === high)
+        .map((r) => r.name)
+        .join(", ") +
+      " — " +
+      high +
+      " " +
+      unit +
+      "."
+    );
+  };
+  if (q.includes("strike rate"))
+    return best(
+      s.batters.filter((p) => p.balls),
+      (p) => +((p.runs * 100) / p.balls).toFixed(2),
+      "strike rate",
+    );
+  if (q.includes("most wickets"))
+    return a.overs.some((o) => !o.bowler)
+      ? facts(s).unknown
+      : !s.wickets
+        ? "No wickets yet."
+        : best(a.bowling, (p) => p.wickets, "wickets");
+  if (q.includes("most sixes"))
+    return a.sixes
+      ? best(
+          Object.entries(a.batting).map(([name, b]) => ({ name, ...b })),
+          (p) => p.sixes,
+          "sixes",
+        )
+      : "No sixes yet.";
+  if (q.includes("expensive"))
+    return best(
+      a.overs.map((o) => ({ ...o, name: "Over " + o.number })),
+      (o) => o.runs,
+      "runs",
+    );
+  if (q.includes("partnership"))
+    return (
+      "Highest partnership — " +
+      Math.max(a.partnership, ...a.falls.map((f) => f.standRuns)) +
+      " runs."
+    );
 }

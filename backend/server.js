@@ -23,10 +23,13 @@ import {
   reserve,
 } from "../database/db.js";
 import { hub } from "./hub.js";
-import { moderate, enrich, answer } from "./ai.js";
+import { worker } from "./worker.js";
+import { reserveBudget } from "./limits.js";
+import { moderate, configureAI, answer } from "./ai.js";
 import { pushRoutes, notify } from "./push.js";
 // Bind early on hosted instances so the platform can expose its outbound
 // network ranges before the database allows the first connection.
+configureAI(reserveBudget);
 const hosted = process.env.NODE_ENV === "production";
 let initialized = false;
 if (!hosted) {
@@ -265,22 +268,28 @@ api.post("/chat", auth, async (req, res) => {
 api.post("/ask", limit("ask", 40), async (req, res) => {
   const q = req.body?.question;
   check(valid(q, 300), 400, "Enter a short question.");
-  const { score, seq } = await matches.findOne(demo);
+  const innings = req.body.innings;
+  if (innings !== undefined)
+    check(Number.isSafeInteger(innings) && innings > 0, 400, "Invalid innings");
+  const chosen = innings
+    ? await balls.findOne({ matchId: "demo", innings }, { sort: { seq: -1 } })
+    : await matches.findOne(demo);
+  check(chosen, 404, "Innings unavailable");
+  const { score, seq } = chosen;
   res.json({
+    innings: score.innings,
     answer: await answer(q, score, () => deliveriesThrough(score.innings, seq)),
     seq,
   });
 });
+const drain = worker(emit);
 async function advance(force) {
   const b = await tick(force);
   if (!b) return;
   emit(b);
   notify(b).catch(() => console.warn("Push dispatch failed"));
   if (b.complete || b.score.ended) refreshBoard();
-  enrich(b, async (patch) => {
-    await balls.updateOne({ matchId: "demo", seq: b.seq }, { $set: patch });
-    emit({ type: "update", seq: b.seq, ...patch });
-  }).catch(console.error);
+  void drain();
   return b;
 }
 api.post("/simulate", auth, async (req, res) => {
@@ -330,6 +339,7 @@ async function startFeed() {
       return;
     }
   }
+  setInterval(drain, 1500).unref();
   loop();
 }
 startFeed();

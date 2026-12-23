@@ -11,18 +11,30 @@ export function hub(server) {
     if (ws.bufferedAmount > 4e6) return ws.terminate();
     ws.send(JSON.stringify(data));
   }
+  // An enrichment or a later commit may reach this process first.
+  // Hold both until the missing delivery is read from MongoDB.
   function deliver(ws, b) {
     if (b.seq <= ws.seq) return;
-    if (b.seq !== ws.seq + 1) return ws.terminate();
-    send(ws, b);
-    ws.seq = b.seq;
+    ws.pending.set(b.seq, b);
+    if (ws.pending.size > 512) return ws.terminate();
+    while (ws.pending.has(ws.seq + 1) && ws.readyState === 1) {
+      const seq = ++ws.seq;
+      send(ws, ws.pending.get(seq));
+      ws.pending.delete(seq);
+      for (const patch of ws.patches.get(seq) || []) send(ws, patch);
+      ws.patches.delete(seq);
+    }
   }
   function broadcast(data) {
     for (const ws of wss.clients) {
       if (!ws.ready) continue;
-      if (data.type !== "ball") send(ws, data);
-      else if (ws.queue) ws.queue.push(data);
-      else deliver(ws, data);
+      if (data.type === "ball") deliver(ws, data);
+      else if (data.type === "update" && data.seq > ws.seq) {
+        const patches = ws.patches.get(data.seq) || [];
+        patches.push(data);
+        ws.patches.set(data.seq, patches);
+        if (ws.patches.size > 512) ws.terminate();
+      } else send(ws, data);
     }
   }
   wss.on("connection", async (ws, req) => {
@@ -32,7 +44,9 @@ export function hub(server) {
       if (q.get("matchId") !== "demo" || !Number.isSafeInteger(seq) || seq < 0)
         return ws.close(1008);
       ws.seq = seq;
-      ws.queue = [];
+      ws.pending = new Map();
+      ws.patches = new Map();
+      ws.replaying = true;
       ws.ready = true;
       ws.alive = true;
       ws.on("error", () => {});
@@ -47,8 +61,8 @@ export function hub(server) {
         while (ws.bufferedAmount > 500000 && ws.readyState === 1)
           await new Promise((r) => setTimeout(r, 20));
       }
-      ws.queue.forEach((b) => deliver(ws, b));
-      ws.queue = null;
+      ws.replaying = false;
+      if (ws.pending.size) void recover();
     } catch {
       ws.terminate();
     }
@@ -65,7 +79,7 @@ export function hub(server) {
   let busy = false;
   async function recover() {
     if (busy) return;
-    const live = [...wss.clients].filter((w) => w.ready && !w.queue);
+    const live = [...wss.clients].filter((w) => w.ready && !w.replaying);
     if (!live.length) return;
     busy = true;
     try {
@@ -93,8 +107,7 @@ export function hub(server) {
       .then(() =>
         sub.subscribe("krikbuzz:demo", (raw) => {
           const { origin, data } = JSON.parse(raw);
-          if (origin !== instance)
-            data.type === "ball" ? recover() : broadcast(data);
+          if (origin !== instance) broadcast(data);
         }),
       )
       .catch(console.error);

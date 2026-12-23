@@ -126,16 +126,30 @@ api.get("/balls", async (req, res) => {
   const since = Number(req.query.since ?? 0);
   check(Number.isSafeInteger(since) && since >= 0, 400, "Invalid sequence");
   const { seq } = await matches.findOne(demo);
+  const through = Number(req.query.through ?? seq);
+  check(
+    Number.isSafeInteger(through) && through >= 0,
+    400,
+    "Invalid end sequence",
+  );
   res.write('{"balls":[');
   let comma = "";
   for await (const b of balls
-    .find({ matchId: "demo", seq: { $gt: since, $lte: seq } })
+    .find({
+      matchId: "demo",
+      seq: { $gt: since, $lte: Math.min(through, seq) },
+    })
     .sort({ seq: 1 })) {
     if (res.destroyed) return;
     if (!res.write(comma + JSON.stringify(b)))
       await new Promise((resolve) => {
-        res.once("drain", resolve);
-        res.once("close", resolve);
+        function resume() {
+          res.off("drain", resume);
+          res.off("close", resume);
+          resolve();
+        }
+        res.once("drain", resume);
+        res.once("close", resume);
       });
     comma = ",";
   }

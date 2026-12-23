@@ -94,7 +94,8 @@ function App() {
           last.current = 0;
           F([]);
         }
-        if (!last.current) last.current = Math.max(0, m.seq - 40);
+        const cached = last.current;
+        if (!cached) last.current = Math.max(0, m.seq - 40);
         socket = new WebSocket(
           (location.protocol === "https:" ? "wss" : "ws") +
             "://" +
@@ -104,7 +105,30 @@ function App() {
         );
         socket.onopen = () => {
           delay = 500;
-          S("Live");
+          S(last.current < m.seq ? "Catching up" : "Live");
+          // A disconnected client may have missed patches for older balls.
+          if (cached)
+            api(
+              "balls?since=" + Math.max(0, cached - 60) + "&through=" + cached,
+            )
+              .then(({ balls }) => {
+                const saved = new Map(balls.map((x) => [x.seq, x]));
+                F((old) =>
+                  old.map((item) => {
+                    const stored = saved.get(item.seq);
+                    if (!stored) return item;
+                    return {
+                      ...item,
+                      commentary:
+                        stored.commentarySource === "ai"
+                          ? stored.commentary
+                          : item.commentary,
+                      summary: stored.summary ?? item.summary,
+                    };
+                  }),
+                );
+              })
+              .catch((e) => E(e.message));
           leaders();
           api("chat")
             .then((x) => addChat(x.messages))
@@ -117,6 +141,7 @@ function App() {
             if (x.seq <= last.current) return;
             if (x.seq !== last.current + 1) return socket.close();
             last.current = x.seq;
+            if (x.seq >= m.seq) S("Live");
             F((old) => [x, ...old].slice(0, 60));
             if (alertRef.current && x.wicket && x.seq > m.seq)
               navigator.serviceWorker?.ready.then((r) =>
@@ -129,7 +154,7 @@ function App() {
           else if (x.type === "update")
             F((old) =>
               old.map((item) =>
-                item.seq === x.seq ? { ...item, ...x } : item,
+                item.seq === x.seq ? { ...item, ...x, type: "ball" } : item,
               ),
             );
         };

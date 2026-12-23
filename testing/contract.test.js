@@ -32,7 +32,9 @@ test(
       await db.close();
       await mongo.stop();
     });
-    const [out] = await once(server.stdout, "data");
+    const [out] = await once(server.stdout, "data", {
+      signal: AbortSignal.timeout(15000),
+    });
     const host = "127.0.0.1:" + String(out).trim().split(" ").pop();
     const match = "matches/demo/";
     let token = "";
@@ -73,6 +75,7 @@ test(
     await api(match + "chat", { text: "sixth" }, 429);
     const [m] = await api("matches");
     const bet = { ...m.next, bucket: "6-10" };
+    await api(match + "predictions", { ...bet, bucket: "bad" }, 400);
     await api(match + "predictions", bet);
     await api(match + "predictions", bet, 409);
     const connect = (since) => {
@@ -120,6 +123,13 @@ test(
       replay.received.slice(0, 3).map((x) => x.seq),
       [4, 5, 6].map((i) => m.seq + i),
     );
+    const bounded = await api(
+      match + "balls?since=" + m.seq + "&through=" + (m.seq + 2),
+    );
+    assert.deepEqual(
+      bounded.balls.map((b) => b.seq),
+      [m.seq + 1, m.seq + 2],
+    );
     const { balls } = await api(match + "balls?since=" + m.seq);
     assert.deepEqual(
       balls.map((x) => x.seq),
@@ -128,6 +138,14 @@ test(
     for (let i = 0; i < 30; i++) {
       const p = await db.db().collection("predictions").findOne();
       if (p.settled) {
+        const overBalls = await db
+          .db()
+          .collection("balls")
+          .find({ innings: bet.innings, over: bet.over })
+          .toArray();
+        assert.equal(overBalls.filter((x) => x.legal).length, 6);
+        const total = overBalls.reduce((a, x) => a + x.runs, 0);
+        assert.equal(p.points, total >= 6 && total <= 10 ? 10 : 3);
         assert.equal(
           (await api(match + "leaderboard")).leaderboard[0].points,
           p.points,

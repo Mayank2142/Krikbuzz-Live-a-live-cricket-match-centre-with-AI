@@ -182,7 +182,8 @@ export async function enrich(b, save) {
     "You are a cricket commentator. Report this ball in one natural sentence. Use the supplied result verbatim. Examples: Dot ball for Dev. A single for Dev. Two runs for Dev! Four for Dev! Dev is out! Wide, one extra for the team. No-ball, one extra for the team. Never invent a name, shot or score.",
     { result: outcomes[result], ...(b.legal ? { batter } : {}) },
   );
-  if (validLine(line, b)) await save({ commentary: line });
+  if (validLine(line, b))
+    await save({ commentary: line, commentarySource: "ai" });
   if (s.ended) {
     const highlights = [facts(s).score, facts(s).top, facts(s).rate];
     const title = await model(

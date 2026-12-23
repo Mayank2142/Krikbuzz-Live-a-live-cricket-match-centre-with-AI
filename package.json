@@ -24,6 +24,7 @@
     "react-dom": "^19.3.1",
     "redis": "^5.12.5",
     "vite": "^6.4.6",
+    "web-push": "^4.0.0",
     "ws": "^8.23.4"
   },
   "devDependencies": {

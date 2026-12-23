@@ -19,9 +19,9 @@ const root = "/api/matches/demo/";
 const tabs = ["Live feed", "Scorecard", "Fan chat", "Leaderboard"];
 const icons = [Radio, ChartNoAxesColumn, MessagesSquare, Trophy];
 const read = (k) => JSON.parse(localStorage.getItem(k) || "null");
-async function api(path, data) {
+async function api(path, data, method) {
   const r = await fetch(path.startsWith("/") ? path : root + path, {
-    method: data ? "POST" : "GET",
+    method: method || (data ? "POST" : "GET"),
     headers: {
       "Content-Type": "application/json",
       Authorization: "Bearer " + read("session")?.token,
@@ -57,6 +57,13 @@ function App() {
     n = b?.next,
     key = user?.id + "-" + n?.innings + "-" + n?.over,
     picked = choice?.key === key && choice.bucket;
+  useEffect(() => {
+    if (navigator.serviceWorker && window.PushManager)
+      navigator.serviceWorker.ready
+        .then((r) => r.pushManager.getSubscription())
+        .then((s) => N(!!s))
+        .catch(() => {});
+  }, []);
   function addChat(items) {
     C((old) =>
       [...new Map([...old, ...items].map((x) => [x._id, x])).values()]
@@ -205,6 +212,40 @@ function App() {
                     throw Error(
                       "Notifications need browser permission and HTTPS.",
                     );
+                  const reg = await navigator.serviceWorker.ready;
+                  const { publicKey } = await api("push/key");
+                  if (reg.pushManager && publicKey) {
+                    const old = await reg.pushManager.getSubscription();
+                    if (alerts) {
+                      if (old) {
+                        if (user)
+                          await api(
+                            "push",
+                            { endpoint: old.endpoint },
+                            "DELETE",
+                          );
+                        await old.unsubscribe();
+                      }
+                      N(false);
+                      alertRef.current = false;
+                      return;
+                    }
+                    if (!user) return dialog.current.showModal();
+                    const sub =
+                      old ||
+                      (await reg.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: publicKey,
+                      }));
+                    try {
+                      await api("push", sub.toJSON());
+                    } catch (err) {
+                      if (!old) await sub.unsubscribe();
+                      throw err;
+                    }
+                    N(true);
+                    return;
+                  }
                   alertRef.current = !alerts;
                   N(!alerts);
                 })

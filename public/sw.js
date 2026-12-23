@@ -33,3 +33,18 @@ self.addEventListener("fetch", (e) => {
       .catch(() => caches.match(e.request)),
   );
 });
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  const { title, body, tag } = event.data.json();
+  event.waitUntil(
+    self.registration.showNotification(title, { body, tag, icon: "/icon.svg" }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((list) => list[0]?.focus() || self.clients.openWindow("/")),
+  );
+});

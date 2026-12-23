@@ -20,6 +20,7 @@ import {
 } from "./db.js";
 import { hub } from "./hub.js";
 import { moderate, enrich, answer } from "./ai.js";
+import { pushRoutes, notify } from "./push.js";
 await init();
 const app = express(),
   server = createServer(app),
@@ -108,6 +109,7 @@ app.get("/api/matches", async (req, res) => {
   res.json([{ id: "demo", name: "India vs Australia", seq, score, next }]);
 });
 const api = express.Router();
+pushRoutes(api, auth);
 app.use("/api/matches/demo", api);
 api.get("/balls", async (req, res) => {
   const since = Number(req.query.since ?? 0);
@@ -179,6 +181,7 @@ async function advance(force) {
   const b = await tick(force);
   if (!b) return;
   emit(b);
+  notify(b).catch(() => console.warn("Push dispatch failed"));
   if (b.complete || b.score.ended) emit({ type: "leaderboard" });
   enrich(b, async (patch) => {
     await balls.updateOne({ matchId: "demo", seq: b.seq }, { $set: patch });

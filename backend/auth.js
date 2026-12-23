@@ -1,0 +1,75 @@
+import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
+import { promisify } from "node:util";
+import { rateLimit } from "express-rate-limit";
+import { users, sessions, check } from "../database/db.js";
+import { valid } from "../shared/validation.js";
+export async function auth(req, res, next) {
+  const token = req.headers.authorization?.match(
+    /^Bearer ([a-f0-9]{64})$/i,
+  )?.[1];
+  const session =
+    token &&
+    (await sessions.findOne({
+      _id: digest(token),
+      expires: { $gt: new Date() },
+    }));
+  req.user = session && (await users.findOne({ _id: session.user }));
+  check(req.user, 401, "Please sign in.");
+  next();
+}
+const digest = (t) => createHash("sha256").update(t).digest("hex");
+export function mountAuth(app) {
+  const random = () => randomBytes(32).toString("hex");
+  const hash = promisify(scrypt);
+  app.use("/api/auth", rateLimit({ windowMs: 60000, limit: 30 }));
+  for (const signup of [true, false])
+    app.post("/api/auth/" + (signup ? "signup" : "login"), async (req, res) => {
+      const { email, password, name } = req.body || {};
+      check(
+        valid(email, 254) &&
+          /^\S+@\S+\.\S+$/.test(email) &&
+          valid(password, 256) &&
+          password.length >= 8,
+        400,
+        "Enter an email and password of at least 8 characters.",
+      );
+      const key = email.trim().toLowerCase();
+      let u;
+      if (signup) {
+        check(valid(name, 40), 400, "Enter a display name.");
+        const salt = random();
+        u = {
+          email: key,
+          name: name.trim(),
+          role: "fan",
+          salt,
+          hash: (await hash(password, salt, 64)).toString("hex"),
+        };
+        await users.insertOne(u);
+      } else {
+        u = await users.findOne({ email: key });
+        const candidate = await hash(password, u?.salt || random(), 64);
+        check(
+          u && timingSafeEqual(candidate, Buffer.from(u.hash, "hex")),
+          401,
+          "Invalid credentials",
+        );
+      }
+      const token = random();
+      await sessions.insertOne({
+        _id: digest(token),
+        user: u._id,
+        expires: new Date(Date.now() + 604800000),
+      });
+      res.json({
+        token,
+        user: { id: u._id, email: key, role: u.role, name: u.name },
+      });
+    });
+  app.post("/api/auth/logout", auth, async (req, res) => {
+    await sessions.deleteOne({
+      _id: digest(req.headers.authorization.slice(7)),
+    });
+    res.sendStatus(204);
+  });
+}

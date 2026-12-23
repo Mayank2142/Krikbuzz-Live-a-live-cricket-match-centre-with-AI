@@ -17,41 +17,10 @@ import {
 import { Innings, useTimeline } from "./Innings.jsx";
 import { situation } from "../shared/stats.js";
 import "./style.css";
-const root = "/api/matches/demo/";
+
 const tabs = ["Live feed", "Scorecard", "Fan chat", "Leaderboard", "Insights"];
 const icons = [Radio, ChartNoAxesColumn, MessagesSquare, Trophy, Activity];
-function read(k) {
-  try {
-    return JSON.parse(localStorage.getItem(k) || "null");
-  } catch {
-    return null;
-  }
-}
-function cache(k, value) {
-  try {
-    if (value == null) localStorage.removeItem(k);
-    else localStorage.setItem(k, JSON.stringify(value));
-  } catch {
-    /* Quota or private browsing must not interrupt the live match. */
-  }
-}
-async function api(path, data, method) {
-  const r = await fetch(path.startsWith("/") ? path : root + path, {
-    signal: AbortSignal.timeout(15000),
-    method: method || (data ? "POST" : "GET"),
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + read("session")?.token,
-    },
-    body: JSON.stringify(data),
-  });
-  const body = r.status === 204 ? {} : await r.json().catch(() => ({}));
-  if (!r.ok)
-    throw Object.assign(Error(body.error || "Try again shortly."), {
-      status: r.status,
-    });
-  return body;
-}
+import { read, cache, api } from "./client.js";
 function Chip({ b }) {
   return <span className={"chip c" + b.result}>{b.result}</span>;
 }

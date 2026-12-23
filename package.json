@@ -11,7 +11,9 @@
     "build": "vite build frontend --outDir ../dist --emptyOutDir",
     "demo": "node --env-file-if-exists=.env database/local.js",
     "check:ai": "node --env-file-if-exists=.env testing/check-ai.js",
-    "check:feed": "node testing/live-feed.js"
+    "check:feed": "node testing/live-feed.js",
+    "lint": "eslint backend database frontend shared testing",
+    "typecheck": "tsc --noEmit --allowJs --checkJs --skipLibCheck --target es2023 --module nodenext shared/stats.js shared/validation.js backend/sequence.js"
   },
   "keywords": [],
   "author": "",
@@ -30,9 +32,13 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
+    "axe-core": "^4.14.1",
+    "eslint": "^10.17.0",
     "mongodb-memory-server": "^10.4.3",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
     "vite": "^6.4.6",
     "yaml": "^2.9.1"
   }

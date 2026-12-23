@@ -91,6 +91,17 @@ async function request(system, data) {
   }
 }
 export async function moderate(text) {
+  const clean = text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\p{Cf}/gu, "");
+  if (
+    /(चूतिया|मादरचोद|बहनचोद|भोसड़ी|हरामी)/u.test(clean) ||
+    /\b(?:chutiya|madarchod|behenchod|bhenchod|idiot|fuck|kill yourself)\b/.test(
+      clean.replace(/[.\-_*]+/g, ""),
+    )
+  )
+    return false;
   if (
     /\b(f+u+c+k\w*|shit\w*|bitch\w*|assholes?|idiots?|morons?|stupid|loser|trash|kill yourself|bastard|chutiya|madarchod|bhenchod|dickhead)\b/i.test(
       text.normalize("NFKC").replace(/\p{Cf}/gu, ""),

@@ -112,7 +112,12 @@ test(
     );
     await api(match + "chat", { text: "\u200B\u200F\u2060" }, 400);
     await api(match + "chat", { text: "you i\u200Bdiot" }, 422);
-    for (let i = 0; i < 4; i++)
+    const payload = { text: "great game", clientId: "abcdefgh" };
+    const posted = await api(match + "chat", payload);
+    assert.equal((await api(match + "chat", payload))._id, posted._id);
+    await api(match + "chat/" + posted._id + "/report", {});
+    await api("admin/reports", undefined, 403);
+    for (let i = 0; i < 3; i++)
       await api(match + "chat", { text: "great game" });
     await api(match + "chat", { text: "sixth" }, 429);
     const [m] = await api("matches");
@@ -181,6 +186,11 @@ test(
       .db()
       .collection("users")
       .updateOne({ email: account.email }, { $set: { role: "admin" } });
+    const [report] = (await api("admin/reports")).reports;
+    await api("admin/reports/" + report._id + "/resolve", { action: "hide" });
+    assert.ok(
+      !(await api(match + "chat")).messages.some((x) => x._id === posted._id),
+    );
     for (let i = 0; i < 3; i++) await api(match + "simulate", {});
     const replay = connect(m.seq + 3);
     await once(replay, "open");

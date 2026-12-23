@@ -36,7 +36,17 @@ export async function init() {
       { matchId: 1, innings: 1, over: 1, user: 1 },
       { unique: true },
     ),
-    chat.createIndex({ matchId: 1, time: -1 }),
+    db
+      .collection("reports")
+      .createIndex({ message: 1, reporter: 1 }, { unique: true }),
+    chat.createIndex(
+      { author: 1, clientId: 1 },
+      {
+        unique: true,
+        partialFilterExpression: { clientId: { $exists: true } },
+      },
+    ),
+    chat.createIndex({ matchId: 1, time: -1, _id: -1 }),
     balls.createIndex(
       { matchId: 1, seq: -1, innings: 1 },
       { partialFilterExpression: { summary: { $exists: true } } },

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Innings, useTimeline } from "./Innings.jsx";
 import { situation } from "../shared/stats.js";
+import { Chat } from "./Chat.jsx";
 import "./style.css";
 
 const tabs = ["Live feed", "Scorecard", "Fan chat", "Leaderboard", "Insights"];
@@ -110,7 +111,7 @@ function App() {
   function addChat(items) {
     C((old) =>
       [...new Map([...old, ...items].map((x) => [x._id, x])).values()]
-        .sort((a, b) => b.time - a.time)
+        .sort((a, b) => b.time - a.time || b._id.localeCompare(a._id))
         .slice(0, 50),
     );
   }
@@ -232,7 +233,9 @@ function App() {
                   body: x.commentary,
                 }),
               );
-          } else if (x.type === "chat") addChat([x]);
+          } else if (x.type === "removed")
+            C((old) => old.filter((m) => m._id !== x.id));
+          else if (x.type === "chat") addChat([x]);
           else if (x.type === "leaderboard") {
             if (x.version < boardVersion) return;
             boardVersion = x.version ?? boardVersion;
@@ -564,39 +567,7 @@ function App() {
                     />
                   )}
                   {tab === 2 && (
-                    <>
-                      <h2>Fan chat</h2>
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const f = e.target;
-                          action(async () => {
-                            await api("chat", { text: f.message.value });
-                            f.reset();
-                          }, true);
-                        }}
-                      >
-                        <input
-                          disabled={busy}
-                          name="message"
-                          aria-label="Chat message"
-                          required
-                          maxLength="300"
-                          placeholder="Join the conversation…"
-                        />
-                        <button disabled={busy} aria-label="Send message">
-                          <Send />
-                        </button>
-                      </form>
-                      <div aria-live="polite">
-                        {!chat.length && "Start the conversation."}
-                        {chat.map((x) => (
-                          <p key={x._id}>
-                            <b>{x.name}</b>　{x.text}
-                          </p>
-                        ))}
-                      </div>
-                    </>
+                    <Chat chat={chat} action={action} busy={busy} user={user} />
                   )}
                   {tab === 3 && (
                     <>

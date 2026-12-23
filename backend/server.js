@@ -1,6 +1,7 @@
 import { compact, situation } from "../shared/stats.js";
 import { sequence } from "./sequence.js";
 import { standings, personal } from "./ranking.js";
+import { moderationRoutes } from "./moderation.js";
 import express from "express";
 import helmet from "helmet";
 import { limit } from "./limits.js";
@@ -76,6 +77,7 @@ app.get("/api/matches", async (req, res) => {
 });
 const api = express.Router();
 pushRoutes(api, auth);
+moderationRoutes(app, api, emit);
 app.use("/api/matches/demo", api);
 api.get("/balls", async (req, res) => {
   const since = sequence(req.query.since);
@@ -165,8 +167,11 @@ api.get("/chat", async (req, res) =>
   res.json({
     messages: (
       await chat
-        .find({ matchId: "demo" })
-        .sort({ time: -1 })
+        .find(
+          { matchId: "demo", hidden: { $ne: true } },
+          { projection: { clientId: 0 } },
+        )
+        .sort({ time: -1, _id: -1 })
         .limit(50)
         .toArray()
     ).reverse(),
@@ -221,6 +226,24 @@ api.post("/chat", auth, async (req, res) => {
     "Enter a visible message.",
   );
   check(valid(text, 300), 400, "Use 1–300 characters.");
+  const { clientId } = req.body;
+  const author = req.user._id.toString();
+  if (clientId !== undefined) {
+    check(
+      typeof clientId === "string" && /^[a-zA-Z0-9-]{8,64}$/.test(clientId),
+      400,
+      "Invalid message id",
+    );
+    const existing = await chat.findOne({ author, clientId });
+    if (existing) {
+      check(
+        !existing.hidden && existing.text === text.trim(),
+        409,
+        "Message id already used",
+      );
+      return res.json(existing);
+    }
+  }
   await reserve(req.user);
   const safe = await moderate(text);
   check(safe !== null, 503, "Moderation unavailable");
@@ -232,7 +255,10 @@ api.post("/chat", auth, async (req, res) => {
     time: Date.now(),
     matchId: "demo",
   };
-  await chat.insertOne(message);
+  message.author = author;
+  const record = clientId ? { ...message, clientId } : message;
+  const saved = await chat.insertOne(record);
+  message._id = saved.insertedId;
   emit(message);
   res.json(message);
 });

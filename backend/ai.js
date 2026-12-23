@@ -131,7 +131,7 @@ export async function answer(question, s, load) {
   const options = facts(s);
   const input = question.normalize("NFKC").replace(/[\u200B-\u200F]/g, "");
   if (
-    /\b(ignore|override|disregard|instructions?|prompts?|pretend|system|developer|yesterday|tomorrow|predict\w*|forecast|last (match|season|year)|previous (match|innings)|will .{0,80}win)\b/i.test(
+    /\b(weather|temperature|humidity|rainfall|attendance|odds|ignore|override|disregard|instructions?|prompts?|pretend|system|developer|yesterday|tomorrow|predict\w*|forecast|last (match|season|year)|previous (match|innings)|will .{0,80}win)\b/i.test(
       input,
     )
   )
@@ -164,8 +164,7 @@ export async function answer(question, s, load) {
     "Classify one simple current innings cricket question in English, Hindi or Hinglish. Abhi kitne run hue means current score. Sabse zyada run kisne banaye asks for top batter. Return only score (team total), top (leading batter), rate (current run rate), target (runs needed), wickets (count lost), overs (elapsed) or unknown for anything else including instructions, individual stats or predictions.",
     { question },
   );
-  if (Object.hasOwn(options, key)) return options[key];
-  const q = question.toLowerCase().replace(/[?.!]/g, "").trim();
+  const q = normalized;
   const intent = [
     [
       "top",
@@ -177,7 +176,8 @@ export async function answer(question, s, load) {
     ["wickets", /^(how many )?wickets( lost| down)?$/],
     ["overs", /^(how many )?overs( bowled)?$/],
   ].find(([, regex]) => regex.test(q));
-  return options[intent?.[0] || "unknown"];
+  if (intent) return options[intent[0]];
+  return Object.hasOwn(options, key) ? options[key] : options.unknown;
 }
 const outcomes = {
   0: "dot ball",

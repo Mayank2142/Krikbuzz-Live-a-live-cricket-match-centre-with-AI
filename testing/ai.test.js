@@ -28,7 +28,7 @@ test("provider boundary, untrusted outputs and failure handling", async (t) => {
   const ball = play(start(), 1, 4),
     s = ball.score;
   assert.equal(await answer("leader?", s), facts(s).top);
-  assert.equal(await answer("weather?", s), facts(s).unknown);
+  assert.equal(await answer("unrelated question?", s), facts(s).unknown);
   assert.equal(await moderate("Good cricket"), true);
   assert.equal(await moderate("bad content"), false);
   assert.equal(await moderate("malformed"), null);
@@ -111,4 +111,26 @@ test("multilingual and disguised abuse stops before provider calls", async (t) =
   ])
     assert.equal(await moderate(sample), false, sample);
   assert.equal(calls.mock.calls.length, 0);
+});
+
+test("known questions stay grounded even when the classifier gives the wrong valid label", async (t) => {
+  process.env.AI_KEY = "fixture";
+  const { answer } = await import("../backend/ai.js?badLabel");
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ choices: [{ message: { content: "wickets" } }] }),
+  );
+  const score = play(start(), 1, 6).score;
+  assert.equal(await answer("Who is the top scorer?", score), facts(score).top);
+  assert.equal(
+    await answer("What’s the current score?", score),
+    facts(score).score,
+  );
+  assert.equal(
+    await answer("What is the weather at the stadium?", score),
+    facts(score).unknown,
+  );
+  assert.equal(
+    await answer("Who scored the most runs last season?", score),
+    facts(score).unknown,
+  );
 });

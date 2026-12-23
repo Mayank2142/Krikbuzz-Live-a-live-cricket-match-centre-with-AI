@@ -3,7 +3,7 @@ import { createClient } from "redis";
 import { balls, matches, demo } from "../database/db.js";
 import { randomUUID } from "node:crypto";
 const instance = randomUUID();
-export function hub(server) {
+export function hub(server, isReady = () => true) {
   const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
   let pub;
   function send(ws, data) {
@@ -38,6 +38,7 @@ export function hub(server) {
     }
   }
   wss.on("connection", async (ws, req) => {
+    if (!isReady()) return ws.close(1013, "Storage initializing");
     try {
       const q = new URL(req.url, "http://localhost").searchParams;
       const seq = Number(q.get("since"));

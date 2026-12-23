@@ -21,10 +21,17 @@ import {
 import { hub } from "./hub.js";
 import { moderate, enrich, answer } from "./ai.js";
 import { pushRoutes, notify } from "./push.js";
-await init();
+// Bind early on hosted instances so the platform can expose its outbound
+// network ranges before the database allows the first connection.
+const hosted = process.env.NODE_ENV === "production";
+let initialized = false;
+if (!hosted) {
+  await init();
+  initialized = true;
+}
 const app = express(),
   server = createServer(app),
-  emit = hub(server);
+  emit = hub(server, () => initialized);
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -37,6 +44,16 @@ app.use(
   express.json({ limit: "10kb" }),
 );
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+app.use("/api", (req, res, next) => {
+  if (initialized) return next();
+  res
+    .set("Retry-After", "10")
+    .status(503)
+    .json({
+      status: "starting",
+      error: "Match storage unavailable. Retrying shortly.",
+    });
+});
 if (process.env.TRUST_PROXY_HOPS) {
   const hops = Number(process.env.TRUST_PROXY_HOPS);
   if (!Number.isInteger(hops) || hops < 1)
@@ -252,7 +269,24 @@ async function loop() {
   }
   setTimeout(loop, delay);
 }
-loop();
+async function startFeed() {
+  if (!initialized) {
+    if (!process.env.MONGO_URI) {
+      console.warn("Configure MONGO_URI and restart to enable the match.");
+      return;
+    }
+    try {
+      await init();
+      initialized = true;
+    } catch {
+      console.warn("Match storage unavailable. Retrying initialization.");
+      setTimeout(startFeed, 10000);
+      return;
+    }
+  }
+  loop();
+}
+startFeed();
 server.listen(Number(process.env.PORT || 3000), () =>
-  console.log("Krikbuzz live on", server.address().port),
+  console.log("Krikbuzz listening on", server.address().port),
 );

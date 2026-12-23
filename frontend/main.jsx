@@ -35,7 +35,10 @@ async function api(path, data, method) {
     body: JSON.stringify(data),
   });
   const body = r.status === 204 ? {} : await r.json().catch(() => ({}));
-  if (!r.ok) throw Error(body.error || "Try again shortly.");
+  if (!r.ok)
+    throw Object.assign(Error(body.error || "Try again shortly."), {
+      status: r.status,
+    });
   return body;
 }
 function Chip({ b }) {
@@ -99,9 +102,13 @@ function App() {
       api("leaderboard")
         .then((x) => B(x.leaderboard))
         .catch((e) => E(e.message));
-    function retry() {
+    function retry(waiting = false) {
       if (closed) return;
-      S("Offline · retrying");
+      S(
+        waiting === true
+          ? "Connecting to match storage…"
+          : "Offline · retrying",
+      );
       timer = setTimeout(connect, delay);
       delay = Math.min(delay * 2, 8000);
     }
@@ -182,8 +189,8 @@ function App() {
               ),
             );
         };
-      } catch {
-        retry();
+      } catch (error) {
+        retry(error.status === 503);
       }
     }
     connect();

@@ -342,7 +342,7 @@ Check that one account matched. Sign out and sign back in. Session tokens expire
 | Symptom | What to check |
 | --- | --- |
 | `npm ci` or first boot stalls | Verify Node and npm versions, free disk space and access to the npm registry and MongoDB binary download. |
-| Port already in use | Stop the earlier app with Ctrl+C or choose another `PORT`. Keep port 27177 available for the demo. |
+| Port already in use | Stop the earlier demo with Ctrl+C and wait for MongoDB to exit before restarting. Changing `PORT` moves only the web server. All local demo checkouts share MongoDB port 27177. Keep `.data/` intact. |
 | UI missing or outdated | Run `npm run build` in the repository root and reload online. |
 | Health works but readiness returns 503 | Check the replica set, database path, credentials and Atlas IP access list. Retry after the service reconnects. |
 | Browser executable missing | Install Edge or select installed Chrome with `BROWSER_CHANNEL`. |

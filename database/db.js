@@ -21,6 +21,11 @@ export async function init() {
   await Promise.all([
     users.createIndex({ email: 1 }, { unique: true }),
     sessions.createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
+    balls.createIndex({ matchId: 1, innings: 1, seq: 1 }),
+    balls.createIndex(
+      { matchId: 1, seq: -1 },
+      { partialFilterExpression: { "score.ended": true } },
+    ),
     balls.createIndex({ matchId: 1, seq: 1 }, { unique: true }),
     bets.createIndex(
       { matchId: 1, innings: 1, over: 1, user: 1 },

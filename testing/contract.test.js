@@ -74,6 +74,15 @@ test(
       await api(match + "chat", { text: "great game" });
     await api(match + "chat", { text: "sixth" }, 429);
     const [m] = await api("matches");
+    await api(match + "innings/0", undefined, 400);
+    await api(match + "innings/99999", undefined, 404);
+    const archive = await api(match + "innings/" + m.score.innings);
+    assert.equal(archive.deliveries.at(-1).seq, archive.seq);
+    assert.equal(
+      archive.deliveries.reduce((sum, x) => sum + x.runs, 0),
+      archive.score.runs,
+    );
+    assert.ok(Array.isArray((await api(match + "history")).innings));
     const bet = { ...m.next, bucket: "6-10" };
     await api(match + "predictions", { ...bet, bucket: "bad" }, 400);
     await api(match + "predictions", bet);

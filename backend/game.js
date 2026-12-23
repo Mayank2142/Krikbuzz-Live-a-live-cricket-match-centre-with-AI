@@ -89,6 +89,7 @@ export function play(
     overRuns,
     complete,
     batter: batter.name,
+    bowler: names[s.innings % 2][6 + ((over - 1) % 5)],
     score: s,
     next: next(s),
     commentary: commentary[result].replace("{batter}", batter.name),

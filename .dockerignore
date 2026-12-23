@@ -1,6 +1,8 @@
 *
 !package.json
 !package-lock.json
+!shared/
+!shared/*.js
 !frontend/
 !frontend/**
 !backend/

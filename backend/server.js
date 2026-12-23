@@ -1,3 +1,4 @@
+import { compact, situation } from "../shared/stats.js";
 import express from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
@@ -46,13 +47,10 @@ app.use(
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 app.use("/api", (req, res, next) => {
   if (initialized) return next();
-  res
-    .set("Retry-After", "10")
-    .status(503)
-    .json({
-      status: "starting",
-      error: "Match storage unavailable. Retrying shortly.",
-    });
+  res.set("Retry-After", "10").status(503).json({
+    status: "starting",
+    error: "Match storage unavailable. Retrying shortly.",
+  });
 });
 if (process.env.TRUST_PROXY_HOPS) {
   const hops = Number(process.env.TRUST_PROXY_HOPS);
@@ -171,6 +169,63 @@ api.get("/balls", async (req, res) => {
     comma = ",";
   }
   res.end("]}");
+});
+
+api.get("/innings/:innings", async (req, res) => {
+  const innings = Number(req.params.innings);
+  check(Number.isSafeInteger(innings) && innings > 0, 400, "Invalid innings");
+  const filter = { matchId: "demo", innings };
+  const end = await balls.findOne(filter, { sort: { seq: -1 } });
+  check(end, 404, "Innings unavailable");
+  const deliveries = await balls
+    .find(
+      { ...filter, seq: { $lte: end.seq } },
+      {
+        projection: {
+          _id: 0,
+          seq: 1,
+          innings: 1,
+          over: 1,
+          batter: 1,
+          bowler: 1,
+          wicket: 1,
+          legal: 1,
+          result: 1,
+          runs: 1,
+        },
+      },
+    )
+    .sort({ seq: 1 })
+    .toArray();
+  res.json({
+    innings,
+    seq: end.seq,
+    score: end.score,
+    summary: end.summary,
+    deliveries: deliveries.map(compact),
+  });
+});
+api.get("/history", async (req, res) => {
+  const recent = await balls
+    .find(
+      { matchId: "demo", "score.ended": true },
+      { projection: { _id: 0, innings: 1, seq: 1, score: 1, time: 1 } },
+    )
+    .sort({ seq: -1 })
+    .limit(12)
+    .toArray();
+  res.json({
+    innings: recent.map(({ score: s, innings, seq, time }) => ({
+      seq,
+      innings,
+      time,
+      team: s.team,
+      runs: s.runs,
+      wickets: s.wickets,
+      overs: s.overs,
+      result: situation(s),
+    })),
+  });
 });
 api.get("/summary", async (req, res) => {
   const latest = await balls.findOne(

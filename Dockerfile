@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 ENV MONGOMS_DISABLE_POSTINSTALL=1
 RUN npm ci --no-audit
+COPY shared ./shared
 COPY frontend ./frontend
 RUN npm run build && npm prune --omit=dev
 
@@ -12,6 +13,7 @@ ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
+COPY shared ./shared
 COPY backend ./backend
 COPY database/db.js ./database/db.js
 USER node

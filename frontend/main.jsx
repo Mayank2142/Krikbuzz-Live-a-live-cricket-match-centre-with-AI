@@ -17,6 +17,7 @@ import {
 import { Innings, useTimeline } from "./Innings.jsx";
 import { situation } from "../shared/stats.js";
 import { Chat } from "./Chat.jsx";
+import { Preferences, MiniScore } from "./Preferences.jsx";
 import "./style.css";
 
 const tabs = ["Live feed", "Scorecard", "Fan chat", "Leaderboard", "Insights"];
@@ -321,14 +322,26 @@ function App() {
       e.target.reset();
     });
   }
+  const [asked, remember] = useState([]),
+    [askInnings, chooseInnings] = useState(0);
   function ask(q) {
     if (q.trim())
       action(async () => {
         H(q);
         Q("Checking the score…");
         try {
-          const result = await api("ask", { question: q });
-          Q(result.answer + " · Delivery #" + result.seq);
+          const result = await api("ask", {
+            question: q,
+            innings: askInnings || undefined,
+          });
+          remember((list) => [{ q, ...result }, ...list].slice(0, 8));
+          Q(
+            result.answer +
+              " · Innings " +
+              result.innings +
+              " · Delivery #" +
+              result.seq,
+          );
         } catch (err) {
           Q("");
           throw err;
@@ -433,8 +446,12 @@ function App() {
           <h1>India vs Australia</h1>
           <span className="meta">T20 · Demo match</span>
         </div>
+        <Preferences b={b} user={user} logout={logout} action={action} />
+        {s && <MiniScore s={s} status={status} />}
         {!s ? (
-          <section role="status">{status} · Waiting for a delivery…</section>
+          <section className="skeleton" role="status">
+            {status} · Waiting for a delivery…
+          </section>
         ) : (
           <>
             <div className="hero">
@@ -543,18 +560,26 @@ function App() {
                       {!visible.length && (
                         <p>No matching deliveries in the recent feed.</p>
                       )}
-                      {visible.map((x) => (
-                        <article data-seq={x.seq} key={x.seq}>
-                          <b>{x.score.overs}</b>
-                          <Chip b={x} />
-                          <div>
-                            <small className="matchup">
-                              {x.score.team} · {x.bowler && x.bowler + " to "}
-                              {x.batter}
-                            </small>
-                            <div>{x.commentary}</div>
-                          </div>
-                        </article>
+                      {visible.map((x, i) => (
+                        <React.Fragment key={x.seq}>
+                          {visible[i - 1]?.over !== x.over ||
+                          visible[i - 1]?.innings !== x.innings ? (
+                            <h3 className="overLabel">
+                              {x.score.team} · Over {x.over} · {x.overRuns} runs
+                            </h3>
+                          ) : null}
+                          <article data-seq={x.seq} key={x.seq}>
+                            <b>{x.score.overs}</b>
+                            <Chip b={x} />
+                            <div>
+                              <small className="matchup">
+                                {x.score.team} · {x.bowler && x.bowler + " to "}
+                                {x.batter}
+                              </small>
+                              <div>{x.commentary}</div>
+                            </div>
+                          </article>
+                        </React.Fragment>
                       ))}
                     </>
                   )}
@@ -685,7 +710,30 @@ function App() {
                     <Sparkles />
                     Ask the match
                   </h2>
-                  <p>From the current innings</p>
+                  <p>
+                    <select
+                      aria-label="Ask about innings"
+                      value={askInnings}
+                      onChange={(e) => chooseInnings(+e.target.value)}
+                    >
+                      <option value={0}>Current innings</option>
+                      {timeline.history.map((h) => (
+                        <option key={h.seq} value={h.innings}>
+                          Game {Math.ceil(h.innings / 2)} · {h.team}
+                        </option>
+                      ))}
+                    </select>
+                  </p>
+                  {asked.length > 1 && (
+                    <details>
+                      <summary>Earlier answers</summary>
+                      {asked.slice(1).map((a, i) => (
+                        <p key={i}>
+                          <b>{a.q}</b> {a.answer} · #{a.seq}
+                        </p>
+                      ))}
+                    </details>
+                  )}
                   {[
                     "Who is the top scorer?",
                     "Current run rate?",

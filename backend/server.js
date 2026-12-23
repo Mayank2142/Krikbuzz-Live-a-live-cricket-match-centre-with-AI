@@ -15,6 +15,7 @@ import {
   balls,
   check,
   predict,
+  deliveriesThrough,
   myPredictions,
   board,
   chat,
@@ -178,26 +179,7 @@ api.get("/innings/:innings", async (req, res) => {
   const filter = { matchId: "demo", innings };
   const end = await balls.findOne(filter, { sort: { seq: -1 } });
   check(end, 404, "Innings unavailable");
-  const deliveries = await balls
-    .find(
-      { ...filter, seq: { $lte: end.seq } },
-      {
-        projection: {
-          _id: 0,
-          seq: 1,
-          innings: 1,
-          over: 1,
-          batter: 1,
-          bowler: 1,
-          wicket: 1,
-          legal: 1,
-          result: 1,
-          runs: 1,
-        },
-      },
-    )
-    .sort({ seq: 1 })
-    .toArray();
+  const deliveries = await deliveriesThrough(innings, end.seq);
   res.json({
     innings,
     seq: end.seq,
@@ -304,7 +286,12 @@ api.post(
     const q = req.body?.question;
     check(valid(q, 300), 400, "Enter a short question.");
     const { score, seq } = await matches.findOne(demo);
-    res.json({ answer: await answer(q, score), seq });
+    res.json({
+      answer: await answer(q, score, () =>
+        deliveriesThrough(score.innings, seq),
+      ),
+      seq,
+    });
   },
 );
 async function advance(force) {

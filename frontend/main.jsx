@@ -656,7 +656,13 @@ function App() {
                     Ask the match
                   </h2>
                   <p>From the current innings</p>
-                  {["Who is the top scorer?", "Current run rate?"].map((q) => (
+                  {[
+                    "Who is the top scorer?",
+                    "Current run rate?",
+                    "Current partnership?",
+                    "How many boundaries?",
+                    "Last completed over?",
+                  ].map((q) => (
                     <button
                       className="prompt"
                       disabled={busy || listening}

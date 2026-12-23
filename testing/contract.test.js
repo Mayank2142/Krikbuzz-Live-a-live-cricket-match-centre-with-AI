@@ -84,6 +84,11 @@ test(
       archive.score.runs,
     );
     assert.ok(Array.isArray((await api(match + "history")).innings));
+    const answer = await api(match + "ask", {
+      question: "Current partnership?",
+    });
+    assert.match(answer.answer, /partnership/);
+    assert.ok(answer.seq >= m.seq);
     const bet = { ...m.next, bucket: "6-10" };
     await api(match + "predictions", { ...bet, bucket: "bad" }, 400);
     await api(match + "predictions", bet);

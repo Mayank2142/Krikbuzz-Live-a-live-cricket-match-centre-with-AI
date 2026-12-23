@@ -214,3 +214,26 @@ export async function reserve(user) {
     "Five messages per ten seconds. Try again shortly.",
   );
 }
+
+export function deliveriesThrough(innings, seq) {
+  return balls
+    .find(
+      { matchId: "demo", innings, seq: { $lte: seq } },
+      {
+        projection: {
+          _id: 0,
+          seq: 1,
+          innings: 1,
+          over: 1,
+          batter: 1,
+          bowler: 1,
+          wicket: 1,
+          legal: 1,
+          result: 1,
+          runs: 1,
+        },
+      },
+    )
+    .sort({ seq: 1 })
+    .toArray();
+}

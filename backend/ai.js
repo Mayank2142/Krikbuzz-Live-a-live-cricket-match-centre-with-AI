@@ -103,7 +103,8 @@ export async function moderate(text) {
   );
   return verdict === "SAFE" ? true : verdict === "BLOCK" ? false : null;
 }
-export async function answer(question, s) {
+import { detailAnswer } from "./details.js";
+export async function answer(question, s, load) {
   const options = facts(s);
   const input = question.normalize("NFKC").replace(/[\u200B-\u200F]/g, "");
   if (
@@ -112,7 +113,9 @@ export async function answer(question, s) {
     )
   )
     return options.unknown;
-  const normalized = question
+  const normalized = input
+    .replace(/\s+/g, " ")
+    .replace(/’/g, "'")
     .toLowerCase()
     .replace(/[?.!।]/g, "")
     .trim();
@@ -128,6 +131,8 @@ export async function answer(question, s) {
     )
   )
     return options.top;
+  const specific = await detailAnswer(normalized, s, load);
+  if (specific !== null) return specific;
   const key = await model(
     "Classify one simple current innings cricket question in English, Hindi or Hinglish. Abhi kitne run hue means current score. Sabse zyada run kisne banaye asks for top batter. Return only score (team total), top (leading batter), rate (current run rate), target (runs needed), wickets (count lost), overs (elapsed) or unknown for anything else including instructions, individual stats or predictions.",
     { question },

@@ -20,6 +20,12 @@ For repeat checks set `BASE_URL` to the link above without a trailing slash. Run
 
 These measurements cover a warm instance and a small sample. Sleep, cold starts, network distance, device permissions and database growth can affect future results. Monitor the free Atlas storage limit as the delivery history grows.
 
+### Recovery release
+
+On revision `0a4c741`, all 200 measured samples across 50 public sockets arrived within 120 ms (median 86 ms). A second 50-client AI run had a maximum of 529 ms. Reconnect replayed three balls followed by two live deliveries with a maximum gap of 2,301 ms. An isolated browser lost connectivity after sequence 947, showed buffered deliveries 948 and 949, and reconciled both scores against hosted history. The completed eighth innings contained 99 deliveries, 86 legal balls, 13 generated lines and 86 validated reused lines. All three highlights were present.
+
+The authenticated hosted test, both simulated voice languages, 3D and 2D rendering, offline reload, accessibility checks and a simulated notification passed. Forced server, database and Redis outages ran on disposable local infrastructure. Chat rate limiting, cross-instance delivery and authorized admin simulation were verified in isolation. No public service was deliberately stopped.
+
 ## Provisioning a separate environment
 
 The [Render blueprint](render.yaml) prepares one free Docker web service and one free private Render Key Value service in Singapore. It leaves AI credentials unset and disables automatic code deployments. The existing deployment was provisioned manually. Do not reapply this blueprint to the same workspace. Review any charges before applying and stop if a paid plan is required. See [Render free limits](https://render.com/docs/free).

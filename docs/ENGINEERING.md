@@ -14,7 +14,7 @@ The browser loads Three.js when a scene approaches the viewport. The two GLBs us
 
 The live scoreboard normally receives deliveries over WebSocket. If the browser cannot open the socket, loses the connection, detects a gap or sees no ball for 6.5 seconds, it switches to **Live · HTTP backup**. The browser polls stored deliveries in batches of at most 60, about every 800 ms while visible or three seconds in a hidden tab. Chat, standings, recent commentary and the latest innings summary refresh about every five seconds. Network latency and background throttling can lengthen these intervals.
 
-Both transports use one sequence cursor. A replacement socket must deliver a valid ball before polling stops. When HTTP fails too, the last score stays visible with its timestamp and the client retries with backoff. A fresh browser without a cached score must wait for the service. Backup reads do not bypass authentication, replay writes or simulate unrecorded balls. A database outage or sleeping host still pauses fresh data.
+Both transports use one sequence cursor. A replacement socket must deliver a valid ball before polling stops. When HTTP fails too, the last score stays visible with its timestamp and the client retries with backoff. A fresh browser without a cached score must wait for the service. Backup reads do not bypass authentication, replay writes or simulate unrecorded balls. Official delivery requires a running host and MongoDB. During an interruption, a browser that received a locked-over plan displays up to 16 preselected outcomes, starting 3.7 seconds after the last confirmed ball. They never advance the reconnect cursor. Play stops at the over or innings boundary. Run `npm run test:outage` against the built client to stop the disposable server and its replica set separately, verify disabled controls and compare the recovered sequence with the plan.
 
 Run `node testing/fan-flow.js` after building to simulate a blocked WebSocket, a network outage, recovery, and a silent connection with storage disabled.
 
@@ -99,7 +99,7 @@ These results cover short test runs. See the [public deployment checks](../DEPLO
 
 | Check | Result |
 | --- | --- |
-| Full isolated test run | 30 passed, including the 50-client contract test |
+| Full isolated test run | 32 passed, including the 50-client contract test |
 | Scoring coverage | 100% branches in backend/game.js and shared/stats.js for the targeted run |
 | Browser checks | Six views at eight widths from 320 to 1440 pixels. axe WCAG A/AA scan at 390 dark and 1280 light |
 | Replay | Three missed deliveries replayed before two live deliveries, maximum gap 2314 ms |

@@ -1,112 +1,351 @@
 # Krikbuzz Live
 
-[Watch the live demo](https://krikbuzz-live-t0rm.onrender.com) · [Public test results](DEPLOY.md#public-deployment-and-evaluation)
+**A live India vs Australia T20 match centre with AI commentary.** Follow each delivery, predict the next over, compare innings and ask questions about the score. The match is a continuous simulation with ID `demo`.
 
-The free service may need time to wake after inactivity.
+[Watch the match](https://krikbuzz-live-t0rm.onrender.com) · [Start locally](#start-on-a-new-computer) · [Commands](#command-reference) · [API and Postman](#api-and-postman) · [Deployment results](DEPLOY.md)
 
-A simulated India–Australia T20 match centre built with React, Node.js, Express, WebSockets and MongoDB. See [the phased architecture and release plan](PLAN.md).
+The free Render service may take a minute to wake up. For a local demo, Git and Node.js are enough. The project downloads and starts its own MongoDB replica set.
 
-[Engineering guide and API reference](docs/ENGINEERING.md) · [Postman collection](docs/Krikbuzz.postman_collection.json) · [Mobile insights](docs/insights.png)
+[Screenshots](#screenshots) · [Tech stack](#tech-stack) · [Architecture](#architecture-diagram) · [Use cases](#use-case-diagram) · [Files](#file-structure) · [Recovery](#failure-and-recovery)
 
-![Krikbuzz scorecard](docs/scorecard.png)
+## Screenshots
 
-## Local demo
+[![Desktop scoreboard with the batting scorecard and prediction panel](docs/scorecard.png)](docs/scorecard.png)
 
-Use Node 22.18+ and npm. The first install downloads a real MongoDB binary for development and tests. Allow space for the download and database.
+| Mobile match insights | Squad batting splits |
+| --- | --- |
+| [<img src="docs/insights.png" alt="Dark mobile view with simulated shot paths and runs by over" width="210">](docs/insights.png) | [<img src="docs/squads.png" alt="Australia squad with runs, innings, best score and strike rate" width="350">](docs/squads.png) |
+
+Select a screenshot for the full image. Scores and batting totals come from the demo. The stadium, shot directions and bounce locations illustrate play using simulated geometry.
+
+## Start on a new computer
+
+Install [Git](https://git-scm.com/downloads) and [Node.js](https://nodejs.org/) with npm. Use Node **22.18 or newer in the 22.x line** to match CI. Open PowerShell on Windows or a terminal on macOS or Linux. Use the same commands on all three systems.
 
 ```sh
+git --version
+node --version
+npm --version
+git clone https://github.com/Mayank2142/Krikbuzz-Live-a-live-cricket-match-centre-with-AI.git krikbuzz-live
+cd krikbuzz-live
 npm ci
 npm run build
 npm run demo
 ```
 
-Open http://localhost:3000. The demo starts a single-node MongoDB replica set on loopback with WiredTiger files under .data. Reserve port 27177. Use a managed replica set with backups for production. Run npm test for isolated tests. Rebuild after changing the frontend.
+Open **[http://localhost:3000](http://localhost:3000)**. Keep this terminal running. The first start needs internet access for the MongoDB binary. The server uses port 3000 and the local replica set uses port 27177. The ignored `.data/` folder keeps local accounts and scores between runs. No Atlas, Docker, Redis, AI key or `.env` file is required for this mode.
 
-## Explore a match
+In a second terminal, open the same project folder and check both endpoints.
 
-- In [Insights](docs/insights.png), drag the stadium or use the rotation and elevation controls. Filter by batter or outcome, then switch to the pitch map. Runs and wickets come from stored deliveries. Shot directions and bounce locations are simulated from the delivery sequence so replay shows the same paths.
-- In [Squads](docs/squads.png), switch between India and Australia. Compare demo career totals with the last five completed team innings. Role badges reflect the simulator lineup. These are not international career records.
-- The score works independently of 3D. Data Saver or missing WebGL 2 selects a simpler display. Enable reduced motion in system settings to limit animation.
-
-- Use **Live feed** to filter the latest 60 deliveries for wickets or boundaries. The header shows the pair at the crease, the most recent bowler, free hits, the chase equation and the result.
-- Open **Scorecard** for batting, boundary counts, strike rates, extras and bowling figures. Use the innings selector to revisit up to 12 completed innings. Older records without a bowler show a gap in coverage.
-- Open **Insights** and select an over to inspect its deliveries, then use **Follow live** to follow the newest over. During a chase, the chart plots both teams against legal balls. Its margin uses the last over completed by both teams. Scroll down for partnerships and fall of wickets.
-- Sign in and make a pick. **Leaderboard → My predictions** shows the last 12 picks, their actual totals when recorded and the points awarded. Correct picks earn 10 points, an adjacent bucket earns 3 and other misses earn 0. A shortened final over and unplayed overs are void. Lifetime points and accuracy counts exclude void picks.
-- Try **Ask the match** with “Who is on strike?”, “How many fours?”, “Powerplay score?”, “Last wicket?”, “Runs in over 3?” or “Required rate?”. Use the question selector to ask about a specific recorded innings. The default is live.
-
-## Data and recovery
-
-| Endpoint under `/api/matches/demo` | Response |
-| --- | --- |
-| `GET /history` | The latest 12 completed innings in reverse order with the closing sequence, score and result |
-| `GET /innings/:innings` | Score, ordered compact deliveries through the same sequence and any completed summary. Unknown innings return 404 |
-| `GET /predictions/me` | Bearer-protected account totals and recent picks. Older settled picks may lack the actual over total |
-| `GET /summary` | Most recent saved innings summary, or a null latest value |
-
-The simulator stores a delivery, advances the score and settles predictions in a MongoDB transaction. Each match uses a continuous sequence across innings. The public leaderboard event carries a batched snapshot so each connected browser can apply the update without reloading standings. Private prediction history stays on the authenticated route.
-
-Use a single unsigned decimal integer for each cursor. HTTP replay accepts an inclusive `through` bound and an exclusive `since` bound. Invalid cursors return HTTP 400 or WebSocket close code 1008. After 6.5 seconds without a ball, the browser switches to [HTTP backup](docs/ENGINEERING.md#connection-fallback) and retries WebSockets automatically. Only contiguous sequences advance its cursor. The current scorecard and timeline can be read offline after they have loaded and browser storage is available. Earlier innings and the comparison with the previous innings need a connection.
-
-## Production
-
-Copy .env.example to .env and supply MONGO_URI including a database name, PORT, and optionally REDIS_URL. Run npm start after building. Use the same replica set and Redis for both instances. Use TLS, restrict database access, proxy /ws upgrades, and enforce per-client connection and request limits at the ingress. Configure Express trusted proxies for the exact network topology before relying on IP rate limits behind a proxy. Never expose .env or the source directory as static files.
-
-See [free Cloudflare Workers AI setup](AI.md) for the recommended provider. Other OpenAI-compatible endpoints can use AI_KEY, AI_MODEL and AI_URL. This sends delivery facts, questions and chat text to the configured provider. Without a key the demo uses templates, intent patterns and a limited abuse filter. A configured moderation outage returns 503. Commentary is immediate then updated asynchronously. Generated prose can still contain errors. Questions select from computed current-innings facts. The model cannot supply numeric answers directly. Innings highlights use stored score, leading batter and run rate with an optional generated headline.
-
-Signup always creates a fan. To grant admin privileges, verify the signup independently, then run this in mongosh against the application database using the intended email.
-
-```js
-db.users.updateOne({email:"verified@example.org"},{$set:{role:"admin"}})
+```sh
+curl http://localhost:3000/api/health
+curl http://localhost:3000/api/ready
 ```
 
-Sessions use random bearer tokens with hashed server records and seven-day expiry. Browser tokens use local storage. Review XSS controls before production. Sign out revokes the token.
+Expect `{"status":"ok"}` from health and `"status":"ready"` from readiness. Redis can be disabled locally. In Windows PowerShell use `curl.exe` for raw JSON and `npm.cmd` if script execution blocks `npm`. Stop the server with **Ctrl+C**. To update an existing checkout, run the following from its root.
 
-## Client protocol
+```sh
+git pull --ff-only
+npm ci
+npm run build
+npm run demo
+```
 
-- GET /api/health and /api/matches are public. The latter returns an array containing demo with score, seq and the currently open prediction window in next.
-- GET /api/matches/demo/balls?since=0 streams a JSON object containing balls after the supplied sequence. Connect to /ws?matchId=demo&since=0 and persist the last applied ball sequence. Only ball messages advance the cursor. Apply update by sequence, append chat by ID and refresh standings on leaderboard. The client loads the latest 40 deliveries on first visit and retains 60.
-- POST /api/auth/signup with email, password (8+ characters) and name or /api/auth/login with email and password. Send Authorization Bearer tokens on writes. POST /api/auth/logout ends a session.
-- POST predictions under /api/matches/demo with innings, over and bucket from 0-5, 6-10 or 11+. Use the server next values. First delivery locks the over, including extras. A duplicate or closed window returns 409. GET leaderboard returns up to 100 fans.
-- POST chat with text up to 300 characters. The sliding limit counts five attempts per ten seconds including rejected messages. Abuse returns 422. GET chat returns the latest 50. POST ask with question is public. POST simulate advances one delivery for admins.
-- The simulator uses fictional players and simplified scoring. One innings lasts up to 120 legal deliveries. The chase ends on reaching target. Every new pair starts another match with a continuous sequence and innings ID.
+Rebuild after frontend changes. For a simple restart, run only `npm run demo`.
 
-## Verification and limits
+## Try the match
 
-The integration test launches a fresh MongoDB replica set and Node server, checks authentication, role changes, chat, Q&A fallback, predictions, standings, 50 concurrent sockets, HTTP history and reconnect replay. It measures local time from delivery creation to client receipt. No external provider or Redis is required.
+- **Live feed and scorecard** show runs, wickets, legal overs, run rate, strike, extras, free hits, bowling and the chase equation. Filter the last 60 balls or revisit a completed innings.
+- **Insights and squads** let you rotate the stadium, filter the wagon wheel by batter or outcome, compare runs by over and view demo career figures or the last five team innings.
+- **Predictions** open for the next over. Sign up and select `0-5`, `6-10` or `11+`. The first delivery locks that over, including a wide or no-ball. Exact picks earn 10 points, adjacent picks earn 3 and other misses earn 0. Shortened or unplayed overs are void.
+- **Fan chat** supports muting and reporting. Five attempts per fan are allowed in ten seconds. Rejected abusive messages return HTTP 422.
+- **Ask the match** supports typed questions and browser speech input in English and Hindi. Try “Who is the top scorer?”, “Runs in over 3?” or “Required rate?”. The server computes answers against a stored sequence.
+- **Wicket alerts** use browser notification permission and Web Push where supported. Speech and notification support depend on the browser and OS.
 
-Offline mode retains a cached shell and scorecard after an online visit. Voice input depends on browser speech recognition. Bell notifications require permission and HTTPS or localhost. With VAPID credentials configured, signed-in fans can subscribe to background Web Push. Without them the bell uses page notifications.
+## Tech stack
 
-Before a larger rollout, validate failover, sustained public latency and physical device permissions. See [deployment and scaling checks](DEPLOY.md). Ball history grows continuously. Size storage and monitor replay costs. Redis events for chat and commentary are transient. Reload history after a broker interruption. The simulator runs in the API process and needs an always-on host.
-With the demo running and Edge installed, run node testing/smoke.js for live and offline browser checks at 320, 390 and 1280 pixels. Override BASE_URL and BROWSER_CHANNEL for other environments.
-
-
-
-## Project layout
-
-| Directory | Contents |
+| Layer | Implementation |
 | --- | --- |
-| [frontend](frontend/) | React entry point, CSS, HTML and public PWA assets |
-| [backend](backend/) | HTTP API, WebSocket hub, simulator, AI and push notifications |
-| [database](database/) | MongoDB connection, indexes, transactions and local replica set launcher |
-| [shared](shared/) | Shared over, partnership, bowling and result calculations |
-| [testing](testing/) | Unit and contract tests, live AI checks, browser tests and load probes |
+| Web app | React 19, JavaScript, Vite, CSS, Lucide |
+| Motion and charts | Three.js, Canvas, SVG, Framer Motion, GSAP, Lottie |
+| API and authentication | Node.js 22, Express 5, Helmet, scrypt password hashing, revocable bearer sessions |
+| Realtime | WebSockets via `ws`, ordered HTTP replay, Redis Pub/Sub across instances |
+| Storage | MongoDB replica set, MongoDB Node driver, MongoDB Atlas for the hosted app |
+| AI | Cloudflare Workers AI or an OpenAI-compatible endpoint, validated commentary and stored match facts |
+| Offline and alerts | Service worker, Cache Storage, local storage, Web Push, Web Speech API |
+| Delivery and testing | Docker, Render, GitHub Actions, Node test runner, Playwright Core, axe-core, ESLint, TypeScript checks |
 
-Run npm commands from the repository root. The local database stays in the ignored .data directory. Vite writes the browser build to dist for Express and Docker.
+## Architecture diagram
 
-## Requirement checks
+```mermaid
+flowchart TD
+  UI["React match centre"] <-->|"HTTPS API and replay"| API["Express API"]
+  UI <-->|"WebSocket events"| Hub["Match hub"]
+  UI --- Cache["Offline shell and confirmed score"]
+  Sim["T20 simulator"] -->|"Atomic delivery and settlement"| DB[("MongoDB replica set")]
+  Sim -->|"After commit"| Hub
+  API <-->|"Accounts, chat, picks and scores"| DB
+  API -->|"Chat and leaderboard events"| Hub
+  Hub -->|"Repair sequence gaps"| DB
+  Hub <-->|"Pub/Sub"| Redis[("Redis or Valkey")]
+  Redis <--> Peer["Optional second hub"]
+  DB <-->|"Leased jobs and saved results"| Worker["AI worker"]
+  API <-->|"Moderation and question intent"| AI["Cloudflare Workers AI"]
+  Worker <-->|"Commentary and headline"| AI
+  Worker -->|"Validated updates"| Hub
+  Sim -->|"Wickets"| Push["Web Push"]
+  Push --> UI
+```
 
-See the [checklist audit and measured results](docs/ENGINEERING.md#original-checklist-audit) for local verification coverage and device testing limits.
+The simulator, hub, API and worker run in the Node process. MongoDB serializes competing ticks and predictions. The public free deployment uses one web instance. The Redis scale test starts two. See the [engineering guide](docs/ENGINEERING.md) for the data model and [implementation plan](PLAN.md) for project phases.
 
-Run `npm run verify` for a build, the isolated test suite and the browser fan flow. This requires Edge or a Chromium channel selected with BROWSER_CHANNEL. With the local demo running, use `npm run verify:demo` to check replay, responsive views, offline access and simulated notifications. The separate AI and feed checks use the configured provider.
+## Use case diagram
 
-| Area | Command | Coverage |
-| --- | --- | --- |
-| M1–M5 | npm test | Sign-up, login, roles, replay, 50 sockets, legal balls, over boundaries, duplicate picks, points, chat limits and storage |
-| M3 | node testing/reconnect.js | Disconnect, compare replay with HTTP history, then verify two live deliveries and the three-second interval |
-| M5–M6, G2 | npm run check:ai | Live moderation, question scope, generated commentary for nine outcomes and an innings headline with three computed highlights |
-| M3, M6 | npm run check:feed | 50 WebSockets, AI updates, history and mobile rendering |
-| M7 | node testing/fan-flow.js | Keyboard sign-up, account history, chat, chart selection, simulated speech, silent socket stalls and denied cache writes |
-| G1 | node testing/scale.js | Two local API instances against a dedicated Redis test service as described in DEPLOY.md |
-| Bonus | node testing/smoke.js and node testing/smoke-push.js | Online and offline scorecard plus simulated service worker notification handling |
+```mermaid
+flowchart LR
+  Guest["Visitor"] --> Watch(["Follow deliveries and scores"])
+  Guest --> Explore(["Explore innings, squads and charts"])
+  Guest --> Ask(["Ask about a recorded innings"])
+  Guest --> Login(["Sign up or sign in"])
+  Fan["Signed-in fan"] --> Watch
+  Fan --> Pick(["Predict the next over"])
+  Fan --> Rank(["Check rank, accuracy and streaks"])
+  Fan --> Chat(["Chat, report or mute"])
+  Fan --> Alerts(["Manage wicket alerts"])
+  Admin["Administrator"] --> Review(["Resolve reports"])
+  Admin --> Monitor(["Monitor delivery and AI health"])
+  Admin --> Tick(["Trigger a simulation tick"])
+  Pick --> Settle(["Settle after six legal balls"])
+  Settle --> Rank
+```
 
-Set BASE_URL to the public HTTPS origin for reconnect, feed and browser smoke checks. Keep BASE_URL unset for the two-instance local scale check. The fan flow always launches a private temporary database. A real microphone and an actual subscribed device still require manual verification. A sleeping free instance can pause simulation, so a successful local test cannot certify continuous public uptime.
+## File structure
+
+```text
+krikbuzz-live/
+├── frontend/
+│   ├── main.jsx                  Match centre and interaction state
+│   ├── client.js                 HTTP requests and local cache
+│   ├── follow.js                 Socket, polling and ordered replay
+│   ├── useReserve.js             Display-only buffered deliveries
+│   ├── Innings.jsx               Scorecards, charts and history
+│   ├── Atlas.jsx, stage.js       Pitch map and 3D rendering
+│   ├── Chat.jsx, Squads.jsx, Admin.jsx
+│   ├── Broadcast.jsx, Preferences.jsx
+│   └── public/                   Service worker, manifest and icons
+├── backend/
+│   ├── server.js, hub.js         Express routes and WebSocket delivery
+│   ├── game.js                   Legal balls, strike, wickets and targets
+│   ├── auth.js, limits.js        Sessions, roles and shared quotas
+│   ├── ai.js, worker.js          Provider calls, validation and jobs
+│   └── ranking.js, moderation.js, push.js
+├── database/
+│   ├── db.js                     Collections, indexes and transactions
+│   └── local.js                  Development replica set
+├── shared/                       Stats, validation and locked-over schedule
+├── testing/                      Contract, browser, scale and outage checks
+├── tools/                        Model and animation generators
+├── docs/                         Screenshots, Postman and engineering guide
+├── .github/workflows/verify.yml  CI and two-instance Redis verification
+├── .env.example                  Configuration names without credentials
+├── Dockerfile, render.yaml       Runtime image and hosting blueprint
+├── package.json, package-lock.json
+└── AI.md, DEPLOY.md, PLAN.md
+```
+
+## Failure and recovery
+
+| If this happens | What the fan sees |
+| --- | --- |
+| WebSocket fails, stalls for 6.5 seconds or skips a sequence | HTTP backup catches up from the last confirmed sequence and retries the socket with backoff. A valid socket delivery stops polling. |
+| App, database or network becomes unavailable during a locked over | A browser with the stored schedule shows buffered deliveries after a 3.7-second gap. It labels them separately and pauses picks, questions and chat. |
+| The over ends or no schedule is available | The last available score remains visible. Confirmed history and standings resume when the service returns. A first visit offline requires a previously cached app shell. |
+| Redis disconnects | Each server repairs ball gaps from MongoDB. Clients refresh transient state after both broker connections recover. |
+| AI is unavailable | Validated prior lines or templates cover commentary. Known questions use computed facts. Configured moderation returns 503 when it cannot decide. |
+| WebGL is unavailable | A 2D view preserves filters and score access. |
+
+The simulator stores at most **16 future outcomes within the already locked over**. Anyone inspecting the demo payload can see that over’s remaining planned results early. No future over is included. Buffered entries never advance the confirmed cursor, settle picks or trigger wicket pushes. The service commits the same sequence after restart. Free hosting can sleep, and this buffer cannot provide indefinite availability.
+
+## Command reference
+
+Run commands from the repository root. Use `npm run` to print the current script list. The groups below are independent. You only need the quick start above to watch a local match.
+
+### Build and test without a running app
+
+```sh
+npm ci
+npm run build
+npm run lint
+npm run typecheck
+npm test
+npm run test:integration
+npm run test:coverage
+npm run test:browser
+npm run test:outage
+npm run verify
+```
+
+- `npm test` runs the Node test suite. Integration and coverage target smaller groups. Type checking covers selected JavaScript modules.
+- `verify` builds the frontend, runs the Node suite and runs the browser fan flow. It does not include the separate outage or Redis drills.
+- `test:outage` stops and restarts only the app and MongoDB instances it creates. It checks score reconciliation and HTTP 503 during a database interruption.
+- Browser checks use an installed Edge browser by default. To use installed Chrome instead, set `$env:BROWSER_CHANNEL="chrome"` in PowerShell or `export BROWSER_CHANNEL=chrome` in Bash or Zsh before running them. Playwright Core does not install a browser for you.
+
+### With the demo running in a second terminal
+
+```sh
+npm run verify:demo
+npm run test:visuals
+npm run test:accessibility
+node testing/reconnect.js
+node testing/smoke.js
+node testing/smoke-push.js
+node testing/hosted-fan.js
+node testing/innings-audit.js
+```
+
+`verify:demo` groups reconnect, smoke and simulated push checks. The visuals test needs software WebGL or a capable GPU. The fan check creates a test account and prediction, then revokes its sessions. The innings audit needs at least one finished innings with a saved summary. It checks every ball and simulates two speech languages. The push test simulates delivery to a closed tab. Physical microphone and push delivery need real-device checks.
+
+### Optional services and secrets
+
+Create a local configuration only when needed. Preserve any existing `.env` file. Never commit its contents.
+
+**Windows PowerShell**
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+```
+
+**macOS or Linux**
+
+```sh
+test -f .env || cp .env.example .env
+nano .env
+```
+
+| Variable | When to set it |
+| --- | --- |
+| `MONGO_URI` | Required for `npm start`. Use a replica set or Atlas URI with a database name such as `/krikbuzz`. The local demo supplies its own URI. |
+| `PORT` | Defaults to 3000. Set another free port if necessary. |
+| `REDIS_URL` | Connect peer instances to a shared private Redis or Valkey service. Use the same MongoDB database for both. |
+| `CF_ACCOUNT_ID`, `CF_API_TOKEN` | Set both for [Cloudflare Workers AI](AI.md). Leave both unset for local fallbacks. |
+| `AI_KEY`, `AI_URL`, `AI_MODEL` | Alternative OpenAI-compatible provider. Review the provider’s costs before enabling. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Stable Web Push credentials. Generate once and keep the private key on the server. |
+| `TRUST_PROXY_HOPS` | Set only for a verified proxy chain. Leave unset for direct local use. |
+
+For Atlas, restrict the application user to `readWrite` on the application database and allow the connecting host’s egress addresses. Stop the local demo before starting a server on the same port.
+
+```sh
+npm run build
+npm start
+```
+
+For Web Push, generate missing keys once, then restart the app. Use HTTPS or localhost and grant browser notification permission.
+
+```sh
+node backend/create-push.js
+```
+
+The following checks use provider quota. The feed checks need a running app with AI enabled. A configured provider receives the relevant delivery facts, question or chat text.
+
+```sh
+npm run check:ai
+npm run check:feed
+npm run test:realtime
+```
+
+### Redis and Docker
+
+Install Docker for these commands. Use a fresh terminal with `BASE_URL` unset so the scale harness starts **two local API processes**. It uses a disposable MongoDB replica set and a loopback-only test broker. It tests 50 clients, cross-server chat, rate limits, reconnect replay and a broker interruption. The last command stops the temporary Redis container.
+
+```sh
+docker run -d --rm --name krikbuzz-test-redis -p 127.0.0.1:16379:6379 redis:7-alpine
+npm run test:scale
+docker stop krikbuzz-test-redis
+```
+
+To run the application image, first configure `.env` with a MongoDB replica set reachable **from the container** and `PORT=3000`. A host-local `127.0.0.1` MongoDB address will point back at the container.
+
+```sh
+docker build -t krikbuzz:local .
+docker run --rm --name krikbuzz-local --env-file .env -p 127.0.0.1:3000:3000 krikbuzz:local
+```
+
+### Public checks
+
+`node testing/deployed.js` defaults to [the public Render service](https://krikbuzz-live-t0rm.onrender.com). Other browser and load checks default to localhost. Set the target explicitly and clear it afterwards. Run load checks only against an app you control.
+
+```powershell
+$env:BASE_URL="https://krikbuzz-live-t0rm.onrender.com"
+node testing/deployed.js
+npm run test:scale
+npm run verify:demo
+Remove-Item Env:BASE_URL
+```
+
+```sh
+export BASE_URL=https://krikbuzz-live-t0rm.onrender.com
+node testing/deployed.js
+npm run test:scale
+npm run verify:demo
+unset BASE_URL
+```
+
+For the optional authenticated hosted check, see [DEPLOY.md](DEPLOY.md). It requires explicit opt-in and leaves test data. The same guide includes free-plan limits, networking and manual Render deployments.
+
+### Regenerate artwork or commentary
+
+These maintenance commands overwrite tracked assets. Run them only when you intend to regenerate those files. The final command needs Cloudflare credentials and consumes quota.
+
+```sh
+node tools/models.js
+node tools/vector-art.js
+node --env-file=.env testing/generate-commentary.js
+```
+
+## API and Postman
+
+Import [the Postman collection](docs/Krikbuzz.postman_collection.json) into a private workspace. Use `http://localhost:3000/api` as the base. Authenticated requests use `Authorization: Bearer <token>`. See [the complete API notes](docs/ENGINEERING.md#http-and-websocket-reference).
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/health`, `GET /api/ready` | Process liveness and storage freshness with Redis status |
+| `POST /api/auth/signup`, `POST /api/auth/login` | Signup accepts email, password of at least eight characters and name. Login accepts email and password. Both return a token and user. |
+| `POST /api/auth/logout`, `POST /api/auth/logout-all` | Revoke the current session or every session |
+| `GET /api/matches` | Snapshot, sequence and the open prediction window in `next` |
+| `GET /api/matches/demo/balls?since=42` | All balls after 42, optionally bounded by inclusive `through` |
+| `WS /ws?matchId=demo&since=42` | Replay missing deliveries in sequence, then follow live events |
+| `POST /api/matches/demo/predictions` | Send `innings`, `over` and `bucket`. Duplicate or locked picks return 409. |
+| `GET /api/matches/demo/leaderboard` | Up to 100 ranked fans |
+| `GET /api/matches/demo/chat`, `POST /api/matches/demo/chat` | Read recent chat or post `text` of up to 300 characters |
+| `POST /api/matches/demo/ask` | Send `question` and optionally `innings` for historical answers |
+| `POST /api/matches/demo/simulate` | Admin-only delivery |
+
+Only contiguous `ball` messages advance the cursor. Apply `update` patches to existing sequences. Invalid cursors return HTTP 400 or WebSocket close code 1008. The app initially requests 40 balls and retains the latest 60 in the browser.
+
+### Local administrator setup
+
+Signup always creates a fan. To test admin features on a local demo you own, sign up first and connect using an installed MongoDB Shell. Confirm the database and replace the placeholder with your verified local account.
+
+```sh
+mongosh "mongodb://127.0.0.1:27177/krikbuzz?directConnection=true"
+```
+
+```js
+db.users.updateOne({ email: "verified@example.org" }, { $set: { role: "admin" } })
+```
+
+Check that one account matched. Sign out and sign back in. Session tokens expire after seven days and are stored as digests on the server.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| `npm ci` or first boot stalls | Verify Node and npm versions, free disk space and access to the npm registry and MongoDB binary download. |
+| Port already in use | Stop the earlier app with Ctrl+C or choose another `PORT`. Keep port 27177 available for the demo. |
+| UI missing or outdated | Run `npm run build` in the repository root and reload online. |
+| Health works but readiness returns 503 | Check the replica set, database path, credentials and Atlas IP access list. Retry after the service reconnects. |
+| Browser executable missing | Install Edge or select installed Chrome with `BROWSER_CHANNEL`. |
+| AI or push unavailable | Check the relevant variables, restart the app and review [AI.md](AI.md) or [DEPLOY.md](DEPLOY.md). |
+
+For more detail see [engineering checks and limitations](docs/ENGINEERING.md#original-checklist-audit) and [CI runs](https://github.com/Mayank2142/Krikbuzz-Live-a-live-cricket-match-centre-with-AI/actions).

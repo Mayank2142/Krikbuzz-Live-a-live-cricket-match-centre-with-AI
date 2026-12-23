@@ -1,5 +1,6 @@
 import { compact, situation } from "../shared/stats.js";
 import { sequence } from "./sequence.js";
+import { standings, personal } from "./ranking.js";
 import express from "express";
 import helmet from "helmet";
 import { limit } from "./limits.js";
@@ -155,7 +156,10 @@ api.get("/summary", async (req, res) => {
   res.json({ latest });
 });
 api.get("/leaderboard", async (req, res) =>
-  res.json({ leaderboard: await board() }),
+  res.json(await standings(req.query.scope === "game")),
+);
+api.get("/leaderboard/me", auth, async (req, res) =>
+  res.json(await personal(req.user._id)),
 );
 api.get("/chat", async (req, res) =>
   res.json({
@@ -181,8 +185,14 @@ function refreshBoard() {
   setTimeout(async () => {
     dirty = false;
     try {
-      const { version = 0 } = await matches.findOne(demo);
-      emit({ type: "leaderboard", version, leaderboard: await board() });
+      const totals = await standings(false);
+      emit({
+        type: "leaderboard",
+        ...totals,
+        gameBoard: await board({
+          innings: { $in: [totals.game * 2 - 1, totals.game * 2] },
+        }),
+      });
     } catch {
       console.warn("Leaderboard refresh failed");
     } finally {

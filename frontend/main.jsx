@@ -31,6 +31,8 @@ function App() {
     [tab, T] = useState(0),
     [chat, C] = useState([]),
     [board, B] = useState([]),
+    [gameBoard, setGameBoard] = useState([]),
+    [scope, setScope] = useState(false),
     [lastSummary, setLastSummary] = useState(read("lastSummary")),
     [user, U] = useState(read("session")?.user),
     [error, E] = useState(""),
@@ -64,7 +66,7 @@ function App() {
   useEffect(() => {
     if (!user || status !== "Live") return;
     let active = true;
-    api("predictions/me")
+    api("leaderboard/me")
       .then((x) => {
         if (active) {
           setStats({ ...x, owner: user.id });
@@ -123,7 +125,15 @@ function App() {
     const leaders = (version = ++revision) =>
       api("leaderboard")
         .then((x) => {
-          if (version === revision) B(x.leaderboard);
+          if (version === revision && x.version >= boardVersion) {
+            B(x.leaderboard);
+            boardVersion = x.version;
+            api("leaderboard?scope=game")
+              .then((r) => {
+                if (r.version >= boardVersion) setGameBoard(r.leaderboard);
+              })
+              .catch(() => {});
+          }
         })
         .catch((e) => E(e.message));
     function retry(waiting = false) {
@@ -229,6 +239,7 @@ function App() {
             if (x.leaderboard) {
               revision++;
               B(x.leaderboard);
+              if (x.gameBoard) setGameBoard(x.gameBoard);
             } else leaders();
           } else if (x.type === "update")
             F((old) =>
@@ -603,6 +614,11 @@ function App() {
                               <b>{mine.exact}</b>Exact
                             </div>
                           </div>
+                          <p>
+                            Lifetime rank {mine.rank ? "#" + mine.rank : "–"} ·{" "}
+                            {mine.accuracy}% exact · Streak {mine.streak} · Best{" "}
+                            {mine.best}
+                          </p>
                           <details>
                             <summary>
                               My predictions ({mine.recent.length})
@@ -636,8 +652,20 @@ function App() {
                           <h3>Top fans</h3>
                         </>
                       )}
-                      {!board.length && "Make the first prediction."}
-                      {board.map((x, i) => (
+                      <div className="filters">
+                        {["Lifetime", "Current game"].map((x, i) => (
+                          <button
+                            key={x}
+                            aria-pressed={scope === !!i}
+                            onClick={() => setScope(!!i)}
+                          >
+                            {x}
+                          </button>
+                        ))}
+                      </div>
+                      {!(scope ? gameBoard : board).length &&
+                        "Make the first prediction."}
+                      {(scope ? gameBoard : board).map((x, i) => (
                         <article key={i}>
                           #{i + 1}　{x.name}
                           <b>{x.points} pts</b>

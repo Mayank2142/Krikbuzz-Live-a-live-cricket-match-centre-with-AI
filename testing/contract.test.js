@@ -211,6 +211,13 @@ test(
           .toArray();
         assert.equal(overBalls.filter((x) => x.legal).length, 6);
         const total = overBalls.reduce((a, x) => a + x.runs, 0);
+        const stats = await api(match + "leaderboard/me");
+        assert.equal(stats.rank, 1);
+        assert.equal(stats.streak, Number(p.points === 10));
+        assert.equal(
+          (await api(match + "leaderboard?scope=game")).leaderboard[0].points,
+          p.points,
+        );
         const mine = await personal();
         assert.equal(mine.played, 1);
         assert.equal(mine.points, p.points);

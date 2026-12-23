@@ -173,10 +173,10 @@ export async function myPredictions(user) {
   const { played = 0, points = 0, exact = 0 } = result.totals[0] || {};
   return { played, points, exact, recent: result.recent };
 }
-export function board() {
+export function board(scope = {}) {
   return bets
     .aggregate([
-      { $match: { matchId: "demo", void: { $ne: true } } },
+      { $match: { matchId: "demo", ...scope, void: { $ne: true } } },
       {
         $group: {
           _id: "$user",

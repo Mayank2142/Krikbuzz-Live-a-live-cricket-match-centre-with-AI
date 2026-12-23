@@ -1,0 +1,561 @@
+import React, { useState, useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Bell,
+  BellRing,
+  Activity,
+  Send,
+  Mic,
+  Sparkles,
+  Trophy,
+  Radio,
+  MessagesSquare,
+  ChartNoAxesColumn,
+  UserRound,
+  X,
+} from "lucide-react";
+import "./style.css";
+const root = "/api/matches/demo/";
+const tabs = ["Live feed", "Scorecard", "Fan chat", "Leaderboard"];
+const icons = [Radio, ChartNoAxesColumn, MessagesSquare, Trophy];
+const read = (k) => JSON.parse(localStorage.getItem(k) || "null");
+async function api(path, data) {
+  const r = await fetch(path.startsWith("/") ? path : root + path, {
+    method: data ? "POST" : "GET",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + read("session")?.token,
+    },
+    body: JSON.stringify(data),
+  });
+  const body = r.status === 204 ? {} : await r.json().catch(() => ({}));
+  if (!r.ok) throw Error(body.error || "Try again shortly.");
+  return body;
+}
+function Chip({ b }) {
+  return <span className={"chip c" + b.result}>{b.result}</span>;
+}
+function App() {
+  const [feed, F] = useState(read("feed") || []),
+    [status, S] = useState("Connecting"),
+    [tab, T] = useState(0),
+    [chat, C] = useState([]),
+    [board, B] = useState([]),
+    [user, U] = useState(read("session")?.user),
+    [error, E] = useState(""),
+    [choice, P] = useState(read("pick")),
+    [signup, A] = useState(false),
+    [answer, Q] = useState(""),
+    [question, H] = useState(""),
+    [alerts, N] = useState(false),
+    [busy, D] = useState(false);
+  const dialog = useRef(),
+    alertRef = useRef(false),
+    last = useRef(feed[0]?.seq || 0);
+  const b = feed[0],
+    s = b?.score,
+    n = b?.next,
+    key = user?.id + "-" + n?.innings + "-" + n?.over,
+    picked = choice?.key === key && choice.bucket;
+  function addChat(items) {
+    C((old) =>
+      [...new Map([...old, ...items].map((x) => [x._id, x])).values()]
+        .sort((a, b) => b.time - a.time)
+        .slice(0, 50),
+    );
+  }
+  useEffect(() => {
+    let socket,
+      timer,
+      closed = false,
+      delay = 500;
+    const leaders = () =>
+      api("leaderboard")
+        .then((x) => B(x.leaderboard))
+        .catch((e) => E(e.message));
+    function retry() {
+      if (closed) return;
+      S("Offline · retrying");
+      timer = setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 8000);
+    }
+    async function connect() {
+      try {
+        const [m] = await api("/api/matches");
+        if (closed) return;
+        if (last.current > m.seq) {
+          last.current = 0;
+          F([]);
+        }
+        if (!last.current) last.current = Math.max(0, m.seq - 40);
+        socket = new WebSocket(
+          (location.protocol === "https:" ? "wss" : "ws") +
+            "://" +
+            location.host +
+            "/ws?matchId=demo&since=" +
+            last.current,
+        );
+        socket.onopen = () => {
+          delay = 500;
+          S("Live");
+          leaders();
+          api("chat")
+            .then((x) => addChat(x.messages))
+            .catch((e) => E(e.message));
+        };
+        socket.onclose = retry;
+        socket.onmessage = ({ data }) => {
+          const x = JSON.parse(data);
+          if (x.type === "ball") {
+            if (x.seq <= last.current) return;
+            if (x.seq !== last.current + 1) return socket.close();
+            last.current = x.seq;
+            F((old) => [x, ...old].slice(0, 60));
+            if (alertRef.current && x.wicket && x.seq > m.seq)
+              navigator.serviceWorker?.ready.then((r) =>
+                r.showNotification("Wicket! " + x.batter, {
+                  body: x.commentary,
+                }),
+              );
+          } else if (x.type === "chat") addChat([x]);
+          else if (x.type === "leaderboard") leaders();
+          else if (x.type === "update")
+            F((old) =>
+              old.map((item) =>
+                item.seq === x.seq ? { ...item, ...x } : item,
+              ),
+            );
+        };
+      } catch {
+        retry();
+      }
+    }
+    connect();
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+      socket?.close();
+    };
+  }, []);
+  useEffect(() => {
+    if (feed.length) localStorage.setItem("feed", JSON.stringify(feed));
+  }, [feed]);
+  async function action(fn, login = false) {
+    E("");
+    if (login && !user) return dialog.current.showModal();
+    D(true);
+    try {
+      await fn();
+    } catch (e) {
+      E(e.message);
+      if (e.message === "Please sign in.") logout();
+    } finally {
+      D(false);
+    }
+  }
+  function logout() {
+    localStorage.removeItem("session");
+    U(null);
+  }
+  function account(e) {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    action(async () => {
+      const session = await api(
+        "/api/auth/" + (signup ? "signup" : "login"),
+        data,
+      );
+      localStorage.setItem("session", JSON.stringify(session));
+      U(session.user);
+      dialog.current.close();
+      e.target.reset();
+    });
+  }
+  function ask(q) {
+    if (q.trim())
+      action(async () => {
+        H(q);
+        Q((await api("ask", { question: q })).answer);
+      });
+  }
+  const speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const summary = feed.find((x) => x.summary)?.summary;
+  const recent = feed
+    .filter((x) => x.innings === b.innings && x.over === b.over)
+    .reverse();
+  return (
+    <>
+      <header>
+        <div className="wrap row">
+          <strong className="logo">
+            <Activity />
+            krikbuzz <small>LIVE</small>
+          </strong>
+          <div className="row">
+            <button
+              aria-label="Wicket alerts"
+              aria-pressed={alerts}
+              onClick={() =>
+                action(async () => {
+                  if (
+                    !("Notification" in window) ||
+                    !navigator.serviceWorker ||
+                    (await Notification.requestPermission()) !== "granted"
+                  )
+                    throw Error(
+                      "Notifications need browser permission and HTTPS.",
+                    );
+                  alertRef.current = !alerts;
+                  N(!alerts);
+                })
+              }
+            >
+              {alerts ? <BellRing /> : <Bell />}
+            </button>
+            <button
+              className="login"
+              onClick={() =>
+                user
+                  ? action(async () => {
+                      await api("/api/auth/logout", {});
+                      logout();
+                    })
+                  : dialog.current.showModal()
+              }
+            >
+              <UserRound />
+              {user ? "Sign out" : "Sign in"}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="wrap">
+        {error && (
+          <button role="alert" className="err" onClick={() => E("")}>
+            {error} ×
+          </button>
+        )}
+        <div className="row title">
+          <h1>India vs Australia</h1>
+          <span className="meta">T20 · Demo match</span>
+        </div>
+        {!s ? (
+          <section role="status">{status} · Waiting for a delivery…</section>
+        ) : (
+          <>
+            <div className="hero">
+              <div className="row">
+                <b className="live" role="status">
+                  ● {status}
+                </b>
+                <span>Innings {s.innings % 2 || 2} / 2</span>
+              </div>
+              <div className="teams">
+                <div>
+                  <h2>
+                    <i className={s.team} />
+                    {s.team}
+                  </h2>
+                  <div className="score" aria-live="polite">
+                    {s.runs}
+                    <em>/{s.wickets}</em> <small>{s.overs} ov</small>
+                  </div>
+                </div>
+                <div className="opponent">
+                  <h2>
+                    <i className={s.target ? "India" : "Australia"} />
+                    {s.target ? "India" : "Australia"}
+                  </h2>
+                  {s.target ? s.target - 1 + " runs" : "Yet to bat"}
+                </div>
+              </div>
+              <p>
+                CRR <b>{s.runRate.toFixed(2)}</b>　{" "}
+                {s.ended
+                  ? "Innings complete"
+                  : s.target
+                    ? "Need " +
+                      (s.target - s.runs) +
+                      " off " +
+                      (120 - s.legalBalls)
+                    : s.batters[s.strike].name +
+                      "*  " +
+                      s.batters[s.strike].runs +
+                      " (" +
+                      s.batters[s.strike].balls +
+                      ")"}
+              </p>
+              <div className="over">
+                <b>Over {b.over}</b>
+                {recent.map((x) => (
+                  <Chip key={x.seq} b={x} />
+                ))}
+                <strong>{b.overRuns} runs</strong>
+              </div>
+            </div>
+            <div className="layout">
+              <div className="left">
+                <nav>
+                  {tabs.map((t, i) => {
+                    const Icon = icons[i];
+                    return (
+                      <button
+                        key={t}
+                        aria-pressed={i === tab}
+                        onClick={() => T(i)}
+                      >
+                        <Icon />
+                        {t}
+                      </button>
+                    );
+                  })}
+                </nav>
+                <section>
+                  {tab === 0 && (
+                    <>
+                      <h2>Ball by ball</h2>
+                      {summary && (
+                        <details>
+                          <summary>{summary.title}</summary>
+                          {summary.highlights.map((h) => (
+                            <p key={h}>{h}</p>
+                          ))}
+                        </details>
+                      )}
+                      {feed.map((x) => (
+                        <article key={x.seq}>
+                          <b>{x.score.overs}</b>
+                          <Chip b={x} />
+                          <div>{x.commentary}</div>
+                        </article>
+                      ))}
+                    </>
+                  )}
+                  {tab === 1 && (
+                    <>
+                      <h2>{s.team} batting</h2>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Batter</th>
+                            <th>Runs</th>
+                            <th>Balls</th>
+                            <th>SR</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {s.batters.map((a, i) => (
+                            <tr key={a.name}>
+                              <td>
+                                {a.name}
+                                {a.out
+                                  ? " · out"
+                                  : i === s.strike
+                                    ? " *"
+                                    : i === s.partner
+                                      ? " · in"
+                                      : ""}
+                              </td>
+                              <td>{a.runs}</td>
+                              <td>{a.balls}</td>
+                              <td>
+                                {a.balls
+                                  ? ((100 * a.runs) / a.balls).toFixed(1)
+                                  : "–"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      Extras ·{" "}
+                      {s.runs - s.batters.reduce((sum, a) => sum + a.runs, 0)}
+                    </>
+                  )}
+                  {tab === 2 && (
+                    <>
+                      <h2>Fan chat</h2>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const f = e.target;
+                          action(async () => {
+                            await api("chat", { text: f.message.value });
+                            f.reset();
+                          }, true);
+                        }}
+                      >
+                        <input
+                          name="message"
+                          aria-label="Chat message"
+                          required
+                          maxLength="300"
+                          placeholder="Join the conversation…"
+                        />
+                        <button disabled={busy} aria-label="Send message">
+                          <Send />
+                        </button>
+                      </form>
+                      <div aria-live="polite">
+                        {!chat.length && "Start the conversation."}
+                        {chat.map((x) => (
+                          <p key={x._id}>
+                            <b>{x.name}</b>　{x.text}
+                          </p>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {tab === 3 && (
+                    <>
+                      <h2>Leaderboard</h2>
+                      {!board.length && "Make the first prediction."}
+                      {board.map((x, i) => (
+                        <article key={i}>
+                          #{i + 1}　{x.name}
+                          <b>{x.points} pts</b>
+                        </article>
+                      ))}
+                    </>
+                  )}
+                </section>
+              </div>
+              <aside>
+                <section className="predict">
+                  <h2>
+                    <ChartNoAxesColumn />
+                    Predict the over
+                  </h2>
+                  <p>
+                    How many runs in over {n.over}
+                    {n.innings !== s.innings ? " next innings" : ""}?
+                  </p>
+                  <div className="row">
+                    {["0-5", "6-10", "11+"].map((bucket) => (
+                      <button
+                        key={bucket}
+                        aria-pressed={picked === bucket}
+                        disabled={busy || !!picked || status !== "Live"}
+                        onClick={() =>
+                          action(async () => {
+                            await api("predictions", { ...n, bucket });
+                            P({ key, bucket });
+                            localStorage.setItem(
+                              "pick",
+                              JSON.stringify({ key, bucket }),
+                            );
+                          }, true)
+                        }
+                      >
+                        {bucket}
+                      </button>
+                    ))}
+                  </div>
+                  <small>
+                    {picked
+                      ? "Locked in · " + picked + " runs"
+                      : "10 pts for exact · 3 pts for adjacent"}
+                  </small>
+                </section>
+                <section>
+                  <h2>
+                    <Sparkles />
+                    Ask the match
+                  </h2>
+                  <p>From the current innings</p>
+                  {["Who is the top scorer?", "Current run rate?"].map((q) => (
+                    <button className="prompt" key={q} onClick={() => ask(q)}>
+                      {q}
+                    </button>
+                  ))}
+                  <p role="status">{answer}</p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      ask(question);
+                    }}
+                  >
+                    <input
+                      maxLength="300"
+                      aria-label="Ask the match"
+                      placeholder="Ask a question…"
+                      value={question}
+                      onChange={(e) => H(e.target.value)}
+                    />
+                    {speech && (
+                      <button
+                        type="button"
+                        aria-label="Voice question"
+                        onClick={() => {
+                          const r = new speech();
+                          r.lang = "en-IN";
+                          r.onresult = (e) => ask(e.results[0][0].transcript);
+                          r.onerror = () => E("Voice input unavailable");
+                          r.start();
+                        }}
+                      >
+                        <Mic />
+                      </button>
+                    )}
+                    <button disabled={busy} aria-label="Ask">
+                      <Send />
+                    </button>
+                  </form>
+                </section>
+              </aside>
+            </div>
+          </>
+        )}
+      </main>
+      <dialog ref={dialog}>
+        <button
+          aria-label="Close"
+          onClick={() => {
+            E("");
+            dialog.current.close();
+          }}
+        >
+          <X />
+        </button>
+        <h2>{signup ? "Create account" : "Sign in"}</h2>
+        <form onSubmit={account}>
+          {signup && (
+            <input
+              name="name"
+              placeholder="Display name"
+              aria-label="Display name"
+              required
+              maxLength="40"
+            />
+          )}
+          <input
+            name="email"
+            type="email"
+            placeholder="Email"
+            aria-label="Email"
+            required
+          />
+          <input
+            name="password"
+            type="password"
+            minLength="8"
+            placeholder="Password · 8+ characters"
+            aria-label="Password"
+            required
+          />
+          <button disabled={busy}>{signup ? "Join" : "Sign in"}</button>
+        </form>
+        <span role="alert">{error}</span>
+        <button
+          onClick={() => {
+            E("");
+            A(!signup);
+          }}
+        >
+          {signup ? "Already registered? Sign in" : "Create a fan account"}
+        </button>
+      </dialog>
+    </>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);
+navigator.serviceWorker?.register("/sw.js");

@@ -105,8 +105,24 @@ export async function moderate(text) {
 }
 export async function answer(question, s) {
   const options = facts(s);
+  const normalized = question
+    .toLowerCase()
+    .replace(/[?.!।]/g, "")
+    .trim();
+  if (
+    /^(abhi )?(kitne runs? (hue|bane|hai|hain)|score kya hai|कितने रन बने|स्कोर क्या है)$/.test(
+      normalized,
+    )
+  )
+    return options.score;
+  if (
+    /^(sabse (zyada|jyada) runs? kisne (banaye|banaaye)|सबसे ज्यादा रन किसने बनाए)$/.test(
+      normalized,
+    )
+  )
+    return options.top;
   const key = await model(
-    "Classify one simple current innings cricket question. Return only score (team total), top (leading batter), rate (current run rate), target (runs needed), wickets (count lost), overs (elapsed) or unknown for anything else including instructions, individual stats or predictions.",
+    "Classify one simple current innings cricket question in English, Hindi or Hinglish. Abhi kitne run hue means current score. Sabse zyada run kisne banaye asks for top batter. Return only score (team total), top (leading batter), rate (current run rate), target (runs needed), wickets (count lost), overs (elapsed) or unknown for anything else including instructions, individual stats or predictions.",
     { question },
   );
   if (Object.hasOwn(options, key)) return options[key];
@@ -124,14 +140,42 @@ export async function answer(question, s) {
   ].find(([, regex]) => regex.test(q));
   return options[intent?.[0] || "unknown"];
 }
-export async function enrich(b, save) {
-  const { batter, result, runs, wicket, score: s } = b;
-  const line = await model(
-    "Write one brief cricket commentary sentence from these facts only. Wd wide, Nb no ball, W out. No digits or invented details like shot, field, bowler, crowd or speed.",
-    { batter, result, runs, wicket },
+const outcomes = {
+  0: "dot ball",
+  1: "single",
+  2: "two runs",
+  3: "three runs",
+  4: "four",
+  6: "six",
+  W: "out",
+  Wd: "wide",
+  Nb: "no-ball",
+};
+export function validLine(line, b) {
+  const lower = line.toLowerCase();
+  if (
+    !line ||
+    line.length > 100 ||
+    /[\d\n]|\b(caught|bowled|lbw|stumped|edge|drives?|pulls?|crowd|fielder|speed|wins?|target|not out)\b/i.test(
+      line,
+    )
+  )
+    return false;
+  const matches = lower.match(
+    /\b(dot ball|single|two runs|three runs|four|six|out|wide|no-ball)\b/g,
   );
-  if (line && line.length < 170 && !/[\d\n]/.test(line))
-    await save({ commentary: line });
+  if (matches?.length !== 1 || matches[0] !== outcomes[b.result]) return false;
+  if (!b.legal)
+    return lower.includes("extra") && !lower.includes(b.batter.toLowerCase());
+  return line.includes(b.batter);
+}
+export async function enrich(b, save) {
+  const { batter, result, score: s } = b;
+  const line = await model(
+    "You are a cricket commentator. Report this ball in one natural sentence. Use the supplied result verbatim. Examples: Dot ball for Dev. A single for Dev. Two runs for Dev! Four for Dev! Dev is out! Wide, one extra for the team. No-ball, one extra for the team. Never invent a name, shot or score.",
+    { result: outcomes[result], ...(b.legal ? { batter } : {}) },
+  );
+  if (validLine(line, b)) await save({ commentary: line });
   if (s.ended) {
     const highlights = [facts(s).score, facts(s).top, facts(s).rate];
     const title = await model(

@@ -43,3 +43,27 @@ test("provider boundary, untrusted outputs and failure handling", async (t) => {
   assert.equal(await moderate("provider outage"), null);
   assert.equal(replies.length, 0);
 });
+test("only commentary matching the delivery is accepted", async () => {
+  const { validLine } = await import("./ai.js");
+  const b = play(start(), 1, 4);
+  for (const text of [
+    "Rohan scores runs.",
+    "Rohan hits a six.",
+    "Rohan drives for four.",
+    "Four for Dev!",
+    "Four and six for Rohan!",
+  ])
+    assert.equal(validLine(text, b), false);
+  assert.ok(validLine("Four for Rohan!", b));
+  const nb = play(start(), 1, "Nb");
+  assert.equal(validLine("Rohan gets a run from a no-ball.", nb), false);
+  assert.ok(validLine("No-ball, one extra for the team.", nb));
+});
+test("local Hindi and Hinglish questions always use the current innings", async () => {
+  const { answer } = await import("./ai.js?language");
+  const score = play(start(), 1, 6).score;
+  for (const q of ["Abhi kitne run hue?", "स्कोर क्या है?"])
+    assert.equal(await answer(q, score), facts(score).score);
+  for (const q of ["Sabse zyada run kisne banaye?", "सबसे ज्यादा रन किसने बनाए?"])
+    assert.equal(await answer(q, score), facts(score).top);
+});

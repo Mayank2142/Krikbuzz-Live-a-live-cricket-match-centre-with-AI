@@ -40,6 +40,10 @@ async function request(url, path, body, token) {
   return r.json();
 }
 try {
+  const clients = Number(process.env.CLIENTS || 50);
+  assert.ok([50, 100, 250].includes(clients));
+  if (process.env.BASE_URL)
+    assert.equal(clients, 50, "Additional stress tests run locally only");
   let urls = [process.env.BASE_URL];
   if (!urls[0]) {
     mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
@@ -48,7 +52,7 @@ try {
   }
   const [{ seq }] = await request(urls[0], "matches");
   await Promise.all(
-    Array.from({ length: 50 }, async (_, i) => {
+    Array.from({ length: clients }, async (_, i) => {
       const ws = new WebSocket(
         urls[i % urls.length].replace(/^http/, "ws") +
           "/ws?matchId=demo&since=" +
@@ -83,13 +87,25 @@ try {
   for (const ws of sockets) {
     if (mongo) assert.equal(ws.chat, "Across replicas");
     assert.deepEqual(
+      ws.balls.map((x) => x.seq),
+      ws.balls.map((_, i) => seq + i + 1),
+    );
+    assert.ok(
+      ws.balls.slice(1).every((x, i) => x.time - ws.balls[i].time <= 3000),
+    );
+    assert.deepEqual(
       ws.balls.slice(0, 5).map((b) => b.seq),
       [1, 2, 3, 4, 5].map((i) => seq + i),
     );
   }
   const live = sockets.flatMap((w) => w.balls.slice(1, 5));
   const delays = live.map((b) => b.received - b.time);
+  delays.sort((a, b) => a - b);
+  const percentile = (p) => delays[Math.ceil(delays.length * p) - 1];
   console.log({
+    p50: percentile(0.5),
+    p95: percentile(0.95),
+    p99: percentile(0.99),
     clients: sockets.length,
     instances: urls.length,
     measured: delays.length,

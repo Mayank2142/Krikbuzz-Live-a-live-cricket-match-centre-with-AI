@@ -39,6 +39,8 @@ Run node testing/smoke-push.js to close the test tab and exercise the installed 
 
 The web service krikbuzz-live and the private Key Value service krikbuzz-events were created manually on the Singapore free tier. Avoid applying the blueprint again to the same workspace. The public Git repository connection requires manual deploys for later commits.
 
+For an authenticated check, set BASE_URL to the Krikbuzz Render origin and CREATE_TEST_FAN=yes, then run `node testing/hosted-fan.js`. This creates a synthetic fan and a visible prediction, retries closed windows or void picks, sends a blocked moderation fixture, verifies Q&A against stored history, checks points and revokes all test sessions. It leaves the account and results in the database. Without BASE_URL it runs locally.
+
 Run node testing/deployed.js to check https://krikbuzz-live-t0rm.onrender.com or set BASE_URL for another deployment. The probe checks the frontend bundle, manifest, service worker, process health, database readiness, WebSocket and replay. Exit code 2 means the match is unavailable even though the web process is responding. Run the 50-client and reconnect checks only after readiness passes.
 
 For the first deployment, get the service network ranges from Render Connect > Outbound IP Addresses. Set the Atlas access list to those ranges and configure a dedicated database user with readWrite on krikbuzz only. Add MONGO_URI and the internal REDIS_URL alongside the AI and VAPID credentials in the web service environment. Save and restart the service. Do not commit secret values or expose them in frontend settings.

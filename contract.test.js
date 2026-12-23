@@ -1,0 +1,139 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
+import { MongoClient } from "mongodb";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import WebSocket from "ws";
+import { setTimeout as sleep } from "node:timers/promises";
+test(
+  "isolated replica set, contract, fan-out and replay",
+  { timeout: 60000 },
+  async (t) => {
+    const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+    const uri = mongo.getUri("contract"),
+      db = new MongoClient(uri);
+    const server = spawn(process.execPath, ["server.js"], {
+      env: {
+        ...process.env,
+        MONGO_URI: uri,
+        AI_KEY: "",
+        REDIS_URL: "",
+        PORT: "0",
+      },
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    const sockets = [];
+    t.after(async () => {
+      sockets.forEach((s) => s.terminate());
+      server.kill();
+      await db.close();
+      await mongo.stop();
+    });
+    const [out] = await once(server.stdout, "data");
+    const host = "127.0.0.1:" + String(out).trim().split(" ").pop();
+    const match = "matches/demo/";
+    let token = "";
+    async function api(path, data, status = 200) {
+      const r = await fetch("http://" + host + "/api/" + path, {
+        method: data ? "POST" : "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify(data),
+      });
+      const body = await r.json();
+      assert.equal(r.status, status, JSON.stringify(body));
+      return body;
+    }
+    assert.equal((await api("health")).status, "ok");
+    await api(match + "chat", { text: "hello" }, 401);
+    const account = {
+      name: "Test",
+      email: "fan@example.org",
+      password: "Secure-Test42",
+      role: "admin",
+    };
+    assert.equal((await api("auth/signup", account)).user.role, "fan");
+    token = (await api("auth/login", account)).token;
+    await api(match + "simulate", {}, 403);
+    await api(match + "ask", { question: "who is the top scorer?" }).then((x) =>
+      assert.ok(x.answer),
+    );
+    assert.match(
+      (await api(match + "ask", { question: "weather tomorrow?" })).answer,
+      /only/,
+    );
+    await api(match + "chat", { text: "you idiot" }, 422);
+    for (let i = 0; i < 4; i++)
+      await api(match + "chat", { text: "great game" });
+    await api(match + "chat", { text: "sixth" }, 429);
+    const [m] = await api("matches");
+    const bet = { ...m.next, bucket: "6-10" };
+    await api(match + "predictions", bet);
+    await api(match + "predictions", bet, 409);
+    const connect = (since) => {
+      const ws = new WebSocket(
+        "ws://" + host + "/ws?matchId=demo&since=" + since,
+      );
+      sockets.push(ws);
+      ws.received = [];
+      ws.on("message", (msg) => {
+        const b = JSON.parse(msg);
+        if (b.type === "ball")
+          ws.received.push({ seq: b.seq, ms: Date.now() - b.time });
+      });
+      return ws;
+    };
+    const clients = Array.from({ length: 50 }, () => connect(m.seq));
+    await Promise.all(clients.map((w) => once(w, "open")));
+    for (
+      let i = 0;
+      i < 100 && !clients.every((w) => w.received.length >= 3);
+      i++
+    )
+      await sleep(100);
+    const expected = [1, 2, 3].map((i) => m.seq + i);
+    for (const w of clients)
+      assert.deepEqual(
+        w.received.slice(0, 3).map((x) => x.seq),
+        expected,
+      );
+    const max = Math.max(
+      ...clients.flatMap((w) => w.received.map((x) => x.ms)),
+    );
+    console.log("50 clients, max local delay (ms)", max);
+    assert.ok(max < 1000);
+    clients[0].terminate();
+    await db
+      .db()
+      .collection("users")
+      .updateOne({ email: account.email }, { $set: { role: "admin" } });
+    for (let i = 0; i < 3; i++) await api(match + "simulate", {});
+    const replay = connect(m.seq + 3);
+    await once(replay, "open");
+    await sleep(300);
+    assert.deepEqual(
+      replay.received.slice(0, 3).map((x) => x.seq),
+      [4, 5, 6].map((i) => m.seq + i),
+    );
+    const { balls } = await api(match + "balls?since=" + m.seq);
+    assert.deepEqual(
+      balls.map((x) => x.seq),
+      balls.map((_, i) => m.seq + i + 1),
+    );
+    for (let i = 0; i < 30; i++) {
+      const p = await db.db().collection("predictions").findOne();
+      if (p.settled) {
+        assert.equal(
+          (await api(match + "leaderboard")).leaderboard[0].points,
+          p.points,
+        );
+        return;
+      }
+      await api(match + "simulate", {});
+    }
+    assert.fail("prediction not settled");
+  },
+);

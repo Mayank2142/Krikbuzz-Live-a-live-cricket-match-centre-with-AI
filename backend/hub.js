@@ -143,13 +143,35 @@ export function hub(server, isReady = () => true) {
     if (pub?.isOpen) pub.destroy();
   });
   if (process.env.REDIS_URL) {
-    pub = createClient({ url: process.env.REDIS_URL });
+    pub = createClient({
+      url: process.env.REDIS_URL,
+      socket: {
+        reconnectStrategy: (retries) =>
+          Math.min(5000, 250 * 2 ** Math.min(retries, 5)) +
+          Math.floor(Math.random() * 200),
+      },
+    });
     sub = pub.duplicate();
     server.on("close", () => {
       if (sub.isOpen) sub.destroy();
     });
-    sub.on("ready", () => broadcast({ type: "resync" }));
-    for (const c of [pub, sub]) c.on("error", (e) => console.warn(e.message));
+    // Both channels reconnect independently. Announce recovery only when
+    // this instance can publish as well as receive peer events.
+    function resync() {
+      if (pub.isReady && sub.isReady) broadcast({ type: "resync" });
+    }
+    pub.on("ready", resync);
+    sub.on("ready", resync);
+    // A disconnected broker can generate many low-level errors per second.
+    let warnedAt = 0;
+    for (const c of [pub, sub])
+      c.on("error", () => {
+        if (Date.now() - warnedAt < 30000) return;
+        warnedAt = Date.now();
+        console.warn(
+          "Redis unavailable. Repairing delivery gaps from MongoDB.",
+        );
+      });
     pub.connect().catch(console.error);
     sub
       .connect()

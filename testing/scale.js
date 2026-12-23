@@ -6,7 +6,8 @@ import WebSocket from "ws";
 import assert from "node:assert/strict";
 const servers = [],
   sockets = [];
-let mongo;
+import { brokerLink } from "./broker-link.js";
+let mongo, link;
 async function boot() {
   const child = spawn(process.execPath, ["backend/server.js"], {
     env: {
@@ -15,7 +16,7 @@ async function boot() {
       AI_KEY: "",
       CF_ACCOUNT_ID: "",
       CF_API_TOKEN: "",
-      REDIS_URL: "redis://127.0.0.1:16379",
+      REDIS_URL: link.url,
       MONGO_URI: mongo.getUri("scale"),
     },
     stdio: ["ignore", "pipe", "inherit"],
@@ -47,6 +48,7 @@ try {
   let urls = [process.env.BASE_URL];
   if (!urls[0]) {
     mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+    link = await brokerLink();
     urls = [await boot(), await boot()];
     for (const url of urls) {
       for (let n = 0; n < 50; n++) {
@@ -71,6 +73,7 @@ try {
         const m = JSON.parse(raw);
         if (m.type === "ball")
           ws.balls.push({ seq: m.seq, time: m.time, received: Date.now() });
+        if (m.type === "resync") ws.resync = true;
         if (m.type === "chat") ws.chat.push(m.text);
       });
       await once(ws, "open", { signal: AbortSignal.timeout(10000) });
@@ -153,11 +156,45 @@ try {
     const last = sockets[1].balls.at(-1).seq;
     for (let i = 0; i < 100 && !(seen.at(-1) > last); i++) await sleep(50);
     assert.ok(seen.at(-1) > last, "Replay must transition to live delivery");
-    assert.deepEqual(seen, seen.map((_, i) => cursor + i + 1));
+    assert.deepEqual(
+      seen,
+      seen.map((_, i) => cursor + i + 1),
+    );
     console.log("Cross-instance rate limit and ordered replay passed");
+    // Disconnect only the test brokers. The hub should still repair gaps
+    // from MongoDB and request a state refresh when subscriptions return.
+    const observers = sockets.slice(1, -1);
+    link.outage();
+    await sleep(500);
+    for (const url of urls)
+      assert.equal((await request(url, "ready")).redis, "reconnecting");
+    const cut = Math.max(...observers.map((w) => w.balls.at(-1).seq));
+    for (
+      let i = 0;
+      i < 110 && observers.some((w) => w.balls.at(-1).seq < cut + 3);
+      i++
+    )
+      await sleep(100);
+    for (const w of observers) {
+      const during = w.balls.filter((b) => b.seq > cut).slice(0, 3);
+      assert.deepEqual(
+        during.map((b) => b.seq),
+        [cut + 1, cut + 2, cut + 3],
+      );
+      assert.ok(during.every((b) => b.received - b.time < 1000));
+      w.resync = false;
+    }
+    link.restore();
+    for (let i = 0; i < 100 && observers.some((w) => !w.resync); i++)
+      await sleep(100);
+    assert.ok(observers.every((w) => w.resync));
+    for (const url of urls)
+      assert.equal((await request(url, "ready")).redis, "connected");
+    console.log("Redis interruption: MongoDB delivery and resync passed");
   }
 } finally {
   sockets.forEach((w) => w.terminate());
   servers.forEach((s) => s.kill());
+  link?.close();
   await mongo?.stop();
 }

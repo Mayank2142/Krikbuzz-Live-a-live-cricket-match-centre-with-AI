@@ -48,7 +48,13 @@ try {
   if (!urls[0]) {
     mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
     urls = [await boot(), await boot()];
-    await sleep(750);
+    for (const url of urls) {
+      for (let n = 0; n < 50; n++) {
+        if ((await request(url, "ready")).redis === "connected") break;
+        await sleep(100);
+      }
+      assert.equal((await request(url, "ready")).redis, "connected");
+    }
   }
   const [{ seq }] = await request(urls[0], "matches");
   await Promise.all(

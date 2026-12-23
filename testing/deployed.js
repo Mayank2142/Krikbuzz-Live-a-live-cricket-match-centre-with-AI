@@ -46,7 +46,27 @@ if (!ready.ok) {
     ws.terminate();
   }
 } else {
-  assert.equal((await ready.json()).status, "ready");
+  const state = await ready.json();
+  assert.equal(state.status, "ready");
+  console.log("Redis", state.redis);
+  if (base.hostname.endsWith(".onrender.com"))
+    assert.equal(state.redis, "connected");
+  const match = "/api/matches/demo";
+  assert.ok(
+    Array.isArray(
+      (await (await check(match + "/leaderboard")).json()).leaderboard,
+    ),
+  );
+  assert.ok(
+    Array.isArray((await (await check(match + "/chat")).json()).messages),
+  );
+  for (const route of ["simulate", "predictions", "chat"]) {
+    const denied = await fetch(new URL(match + "/" + route, base), {
+      method: "POST",
+      signal: AbortSignal.timeout(12000),
+    });
+    assert.equal(denied.status, 401, route);
+  }
   const demo = (await matches.json()).find((m) => m.id === "demo");
   assert.ok(demo);
   url.searchParams.set("since", String(demo.seq));

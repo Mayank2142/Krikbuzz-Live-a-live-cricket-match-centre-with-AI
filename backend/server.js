@@ -90,7 +90,13 @@ if (process.env.TRUST_PROXY_HOPS) {
 app.get("/api/ready", async (req, res) => {
   const m = await matches.findOne(demo, { projection: { due: 1 } });
   const ok = !!m && Date.now() - m.due < 5000;
-  res.status(ok ? 200 : 503).json({ status: ok ? "ready" : "stale" });
+  res
+    .set("Cache-Control", "no-store")
+    .status(ok ? 200 : 503)
+    .json({
+      status: ok ? "ready" : "stale",
+      redis: emit.metrics().redis,
+    });
 });
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -389,8 +395,19 @@ async function startFeed() {
     try {
       await init();
       initialized = true;
-    } catch {
-      console.warn("Match storage unavailable. Retrying initialization.");
+    } catch (error) {
+      // Driver messages can contain hosts or credentials. Log only a category.
+      const reason =
+        error.code === 18
+          ? "authentication"
+          : error.code === 13
+            ? "permissions"
+            : error.name === "MongoServerSelectionError"
+              ? "connectivity"
+              : "initialization";
+      console.warn(
+        "Match storage unavailable (" + reason + "). Retrying initialization.",
+      );
       setTimeout(startFeed, 10000);
       return;
     }

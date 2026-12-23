@@ -1,3 +1,4 @@
+import { useReserve } from "./useReserve.js";
 import { followMatch } from "./follow.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -62,7 +63,7 @@ function App() {
       animate(el, { opacity: [0, 1], y: [12, 0] }, { duration: 0.18 });
   }
   const [feed, F] = useState(read("feed") || []),
-    [status, S] = useState("Connecting"),
+    [transport, S] = useState("Connecting"),
     [backup, setBackup] = useState(false),
     [filter, setFilter] = useState("All"),
     [tab, T] = useState(0),
@@ -85,15 +86,22 @@ function App() {
   const dialog = useRef(),
     alertRef = useRef(false),
     initialSeq = useRef(feed[0]?.seq || 0);
+  const display = useReserve(feed);
+  const pending = display !== feed;
+  const status = pending
+    ? display[0].complete || display[0].score.ended
+      ? "Buffered · waiting"
+      : "Buffered over"
+    : transport;
   const connection =
     backup && status === "Live" ? "Live · HTTP backup" : status;
-  const timeline = useTimeline(feed, status, api, read);
-  const visible = feed.filter(
+  const timeline = useTimeline(feed, status, api, read, display);
+  const visible = display.filter(
     (x) =>
       filter === "All" ||
       (filter === "Wickets" ? x.wicket : [4, 6].includes(x.result)),
   );
-  const b = feed[0],
+  const b = display[0],
     s = b?.score,
     n = b?.next,
     key = user?.id + "-" + n?.innings + "-" + n?.over,
@@ -367,7 +375,7 @@ function App() {
   const [language, setLanguage] = useState("en-IN");
   const speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   const summary = lastSummary?.summary ?? feed.find((x) => x.summary)?.summary;
-  const recent = feed
+  const recent = display
     .filter((x) => x.innings === b.innings && x.over === b.over)
     .reverse();
   return (
@@ -491,7 +499,8 @@ function App() {
               <div className="row">
                 <b className="live" role="status">
                   ● {connection}
-                  {status !== "Live" &&
+                  {!pending &&
+                    status !== "Live" &&
                     " · " + new Date(b.time).toLocaleTimeString()}
                 </b>
                 <span>Innings {s.innings % 2 || 2} / 2</span>
@@ -547,6 +556,14 @@ function App() {
                 <strong>{b.overRuns} runs</strong>
               </div>
             </div>
+            {pending && (
+              <p className="bufferNotice" role="status">
+                Showing the server’s saved over. Last confirmed score{" "}
+                {feed[0].score.runs}/{feed[0].score.wickets} after{" "}
+                {feed[0].score.overs} overs. Picks, questions and chat resume on
+                reconnect.
+              </p>
+            )}
             <div className="layout">
               <div className="left">
                 <Tabs tabs={tabs} icons={icons} active={tab} choose={T} />
@@ -594,7 +611,11 @@ function App() {
                               {x.score.team} · Over {x.over} · {x.overRuns} runs
                             </h3>
                           ) : null}
-                          <article data-seq={x.seq} key={x.seq}>
+                          <article
+                            data-seq={x.buffered ? undefined : x.seq}
+                            data-buffered={x.buffered ? x.seq : undefined}
+                            key={x.seq}
+                          >
                             <b>{x.score.overs}</b>
                             <Chip b={x} />
                             <div>
@@ -602,7 +623,10 @@ function App() {
                                 {x.score.team} · {x.bowler && x.bowler + " to "}
                                 {x.batter}
                               </small>
-                              <div>{x.commentary}</div>
+                              <div>
+                                {x.buffered && <strong>Buffered · </strong>}
+                                {x.commentary}
+                              </div>
                             </div>
                           </article>
                         </React.Fragment>
@@ -774,7 +798,7 @@ function App() {
                   ].map((q) => (
                     <button
                       className="prompt"
-                      disabled={busy || listening}
+                      disabled={busy || listening || status !== "Live"}
                       key={q}
                       onClick={() => ask(q)}
                     >
@@ -850,7 +874,10 @@ function App() {
                         <Mic />
                       </button>
                     )}
-                    <button disabled={busy} aria-label="Ask">
+                    <button
+                      disabled={busy || status !== "Live"}
+                      aria-label="Ask"
+                    >
                       <Send />
                     </button>
                   </form>

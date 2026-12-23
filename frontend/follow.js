@@ -126,7 +126,10 @@ export function followMatch({ api, initial, status, reset, receive, sync }) {
       socket = ws;
       const arm = () => {
         clearTimeout(watchdog);
-        watchdog = setTimeout(retry, 6500);
+        watchdog = setTimeout(() => {
+          if (!fallback) status("Score delayed", false);
+          retry();
+        }, 6500);
       };
       arm();
       ws.onerror = ws.onclose = retry;

@@ -241,3 +241,14 @@ nav .activePill {
     font-size: clamp(34px, 10.5vw, 42px);
   }
 }
+
+.bufferNotice {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-inline-start: 4px solid #ce8b12;
+  background: #fff1ce;
+  color: #503300;
+  font-size: 0.93rem;
+  line-height: 1.5;
+  border-radius: 6px;
+}

@@ -1,0 +1,160 @@
+import { MongoClient } from "mongodb";
+import { play, start, next, points, buckets } from "./game.js";
+export const client = new MongoClient(
+  process.env.MONGO_URI || "mongodb://127.0.0.1:27017/krikbuzz?replicaSet=rs0",
+  { serverSelectionTimeoutMS: 5000 },
+);
+const db = client.db();
+export const [matches, balls, bets, users, sessions, chat] = [
+  "matches",
+  "balls",
+  "predictions",
+  "users",
+  "sessions",
+  "chat",
+].map((k) => db.collection(k));
+export const demo = { _id: "demo" };
+export function check(ok, status, message) {
+  if (!ok) throw Object.assign(Error(message), { status });
+}
+export async function init() {
+  await Promise.all([
+    users.createIndex({ email: 1 }, { unique: true }),
+    sessions.createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
+    balls.createIndex({ matchId: 1, seq: 1 }, { unique: true }),
+    bets.createIndex(
+      { matchId: 1, innings: 1, over: 1, user: 1 },
+      { unique: true },
+    ),
+    chat.createIndex({ matchId: 1, time: -1 }),
+  ]);
+  await matches.updateOne(
+    demo,
+    {
+      $setOnInsert: {
+        seq: 0,
+        score: start(),
+        due: 0,
+        next: { innings: 1, over: 1 },
+      },
+    },
+    { upsert: true },
+  );
+}
+const atomic = (fn) =>
+  client.withSession((session) =>
+    session.withTransaction(() => fn({ session }), {
+      writeConcern: { w: "majority" },
+    }),
+  );
+export async function tick(force = false) {
+  return atomic(async (opts) => {
+    const m = await matches.findOneAndUpdate(
+      { ...demo, ...(force ? {} : { due: { $lte: Date.now() } }) },
+      { $set: { due: Date.now() + 2300 }, $inc: { seq: 1 } },
+      opts,
+    );
+    if (!m) return;
+    const b = play(m.score, m.seq + 1);
+    await balls.insertOne({ ...b }, opts);
+    await matches.updateOne(
+      demo,
+      { $set: { score: b.score, next: b.next } },
+      opts,
+    );
+    const key = { matchId: "demo", innings: b.innings };
+    if (b.complete)
+      for (const bucket of buckets)
+        await bets.updateMany(
+          { ...key, over: b.over, bucket },
+          { $set: { points: points(bucket, b.overRuns), settled: true } },
+          opts,
+        );
+    if (b.score.ended)
+      await bets.updateMany(
+        { ...key, settled: false },
+        { $set: { void: true, settled: true } },
+        opts,
+      );
+    return b;
+  });
+}
+export function predict(user, { innings, over, bucket }) {
+  check(
+    Number.isInteger(innings) &&
+      Number.isInteger(over) &&
+      buckets.includes(bucket),
+    400,
+    "Invalid prediction",
+  );
+  return atomic(async (opts) => {
+    const m = await matches.findOneAndUpdate(
+      demo,
+      { $inc: { version: 1 } },
+      opts,
+    );
+    const target = m.seq ? next(m.score) : m.next;
+    check(
+      innings === target.innings && over === target.over,
+      409,
+      "Prediction window closed. Try the next over.",
+    );
+    const bet = {
+      matchId: "demo",
+      user: user._id,
+      name: user.name,
+      innings,
+      over,
+      bucket,
+      points: 0,
+      settled: false,
+    };
+    await bets.insertOne(bet, opts);
+    return bet;
+  });
+}
+export function board() {
+  return bets
+    .aggregate([
+      { $match: { matchId: "demo", void: { $ne: true } } },
+      {
+        $group: {
+          _id: "$user",
+          name: { $first: "$name" },
+          points: { $sum: "$points" },
+        },
+      },
+      { $sort: { points: -1, _id: 1 } },
+      { $limit: 100 },
+      { $project: { _id: 0, name: 1, points: 1 } },
+    ])
+    .toArray();
+}
+export async function reserve(user) {
+  const now = Date.now();
+  const result = await users.updateOne(
+    {
+      _id: user._id,
+      $expr: {
+        $lt: [
+          {
+            $size: {
+              $filter: {
+                input: { $ifNull: ["$times", []] },
+                as: "t",
+                cond: { $gt: ["$$t", now - 10000] },
+              },
+            },
+          },
+          5,
+        ],
+      },
+    },
+    { $push: { times: { $each: [now], $slice: -5 } } },
+  );
+  check(
+    result.modifiedCount,
+    429,
+    "Five messages per ten seconds. Try again shortly.",
+  );
+}

@@ -13,7 +13,13 @@
     "check:ai": "node --env-file-if-exists=.env testing/check-ai.js",
     "check:feed": "node testing/live-feed.js",
     "lint": "eslint backend database frontend shared testing",
-    "typecheck": "tsc --noEmit --allowJs --checkJs --skipLibCheck --target es2023 --module nodenext shared/stats.js shared/validation.js backend/sequence.js"
+    "typecheck": "tsc --noEmit --allowJs --checkJs --skipLibCheck --target es2023 --module nodenext shared/stats.js shared/validation.js backend/sequence.js",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-include=backend/game.js --test-coverage-include=shared/stats.js --test testing/game.test.js testing/stats.test.js testing/settlement.test.js testing/details.test.js",
+    "test:integration": "node --test testing/contract.test.js testing/settlement.test.js testing/startup.test.js",
+    "test:browser": "node testing/fan-flow.js",
+    "test:accessibility": "node testing/accessibility.js",
+    "test:realtime": "node testing/reconnect.js && node testing/live-feed.js",
+    "test:scale": "node testing/scale.js"
   },
   "keywords": [],
   "author": "",

@@ -291,20 +291,14 @@ function Momentum({ a, s, api }) {
           return (
             <button
               key={i}
-              aria-label={
-                "Over " +
-                o.number +
-                ", " +
-                o.runs +
-                " runs, " +
-                o.wickets +
-                " wickets"
-              }
               aria-pressed={o === selected}
               onClick={() => set(o.number)}
             >
-              <strong>{o.runs}</strong>
-              {o.wickets > 0 && <span>●</span>}
+              <strong>
+                {o.runs}
+                <em className="sr"> runs, {o.wickets} wickets in over </em>
+              </strong>
+              {o.wickets > 0 && <span aria-hidden="true">●</span>}
               <i style={{ height: Math.max(3, (o.runs * 72) / max) + "%" }} />
               <small>{i + 1}</small>
             </button>

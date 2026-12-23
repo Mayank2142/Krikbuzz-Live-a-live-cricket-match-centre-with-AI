@@ -50,3 +50,19 @@ test("chases distinguish ties, overshoots, singular margins and last-ball wins",
     /Required rate 6.00/,
   );
 });
+
+test("first innings, margin and legacy bowling data", () => {
+  assert.equal(situation(start()), "120 balls remaining");
+  assert.match(situation({ ...start(), ended: true, runs: 98 }), /99/);
+  assert.equal(
+    situation({ ...start(2, 120), ended: true, runs: 120 }),
+    "Australia won by 10 wickets",
+  );
+  assert.equal(
+    situation({ ...start(2, 120), ended: true, runs: 100 }),
+    "India won by 19 runs",
+  );
+  const old = play(start(), 1, 2);
+  delete old.bowler;
+  assert.equal(analyse([old]).bowling.length, 0);
+});

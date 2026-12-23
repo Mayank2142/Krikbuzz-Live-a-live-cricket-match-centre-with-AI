@@ -1,7 +1,9 @@
 import { compact, situation } from "../shared/stats.js";
 import { sequence } from "./sequence.js";
 import { standings, personal } from "./ranking.js";
-import { moderationRoutes } from "./moderation.js";
+import { randomUUID } from "node:crypto";
+import { usage } from "./ai.js";
+import { admin, moderationRoutes } from "./moderation.js";
 import { statsRoutes, compare } from "./results.js";
 import express from "express";
 import helmet from "helmet";
@@ -11,6 +13,8 @@ import { auth, mountAuth } from "./auth.js";
 import { valid } from "../shared/validation.js";
 import {
   init,
+  client,
+  jobs,
   tick,
   matches,
   demo,
@@ -41,6 +45,24 @@ const app = express(),
   server = createServer(app),
   emit = hub(server, () => initialized);
 app.use(
+  (req, res, next) => {
+    const id = randomUUID(),
+      start = Date.now();
+    res.set("X-Request-ID", id);
+    res.on("finish", () => {
+      if (res.statusCode >= 400 || Date.now() - start > 1000)
+        console.warn(
+          JSON.stringify({
+            id,
+            method: req.method,
+            route: req.route?.path || "other",
+            status: res.statusCode,
+            ms: Date.now() - start,
+          }),
+        );
+    });
+    next();
+  },
   helmet({
     contentSecurityPolicy: {
       directives: {
@@ -75,6 +97,19 @@ app.use("/api", (req, res, next) => {
   next();
 });
 mountAuth(app);
+app.get("/api/admin/overview", auth, admin, async (req, res) => {
+  const latest = await balls.findOne(
+    { matchId: "demo" },
+    { sort: { seq: -1 }, projection: { seq: 1, time: 1 } },
+  );
+  res.json({
+    ...emit.metrics(),
+    ageMs: latest ? Date.now() - latest.time : 0,
+    seq: latest?.seq || 0,
+    pending: await jobs.countDocuments(),
+    ai: usage(),
+  });
+});
 app.get("/api/matches", async (req, res) => {
   const { seq, score, next } = await matches.findOne(demo);
   res.json([{ id: "demo", name: "India vs Australia", seq, score, next }]);
@@ -319,10 +354,14 @@ app.use((err, req, res, next) => {
     .status(err.status || 500)
     .json({ error: err.status ? err.message : "Service unavailable" });
 });
+let closing = false;
 async function loop() {
-  let delay = 250;
+  if (closing) return;
+  let delay = 150;
   try {
-    if (await advance(false)) delay = 2250;
+    const started = Date.now();
+    const b = await advance(false);
+    if (b) delay = Math.max(50, 2300 - (Date.now() - started));
   } catch (e) {
     console.error(e.message);
   }
@@ -343,9 +382,35 @@ async function startFeed() {
       return;
     }
   }
-  setInterval(drain, 1500).unref();
+  const pending = setInterval(drain, 1500).unref();
+  let warned = 0;
+  const monitor = setInterval(async () => {
+    try {
+      const m = await matches.findOne(demo, { projection: { due: 1, seq: 1 } });
+      if (m && m.seq !== warned && Date.now() - m.due > 700) {
+        warned = m.seq;
+        console.warn(JSON.stringify({ event: "stale_tick", seq: m.seq }));
+      }
+    } catch {
+      console.warn("Database unavailable");
+    }
+  }, 1000).unref();
+  server.once("close", () => {
+    clearInterval(pending);
+    clearInterval(monitor);
+  });
   loop();
 }
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.once(signal, () => {
+    closing = true;
+    emit.close();
+    server.close(async () => {
+      await client.close();
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 8000).unref();
+  });
 startFeed();
 server.listen(Number(process.env.PORT || 3000), () =>
   console.log("Krikbuzz listening on", server.address().port),

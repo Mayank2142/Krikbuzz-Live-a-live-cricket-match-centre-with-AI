@@ -6,7 +6,9 @@ import { randomUUID } from "node:crypto";
 const instance = randomUUID();
 export function hub(server, isReady = () => true) {
   const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
-  let pub;
+  let pub,
+    sub,
+    delay = null;
   function send(ws, data) {
     if (ws.readyState !== 1) return;
     if (ws.bufferedAmount > 4e6) return ws.terminate();
@@ -16,6 +18,14 @@ export function hub(server, isReady = () => true) {
   // Hold both until the missing delivery is read from MongoDB.
   function deliver(ws, b) {
     if (b.seq <= ws.seq) return;
+    if (!ws.replaying && b.seq > ws.seq + 1 && !ws.pending.size)
+      console.warn(
+        JSON.stringify({
+          event: "sequence_gap",
+          expected: ws.seq + 1,
+          received: b.seq,
+        }),
+      );
     ws.pending.set(b.seq, b);
     if (ws.pending.size > 512) return ws.terminate();
     while (ws.pending.has(ws.seq + 1) && ws.readyState === 1) {
@@ -27,6 +37,13 @@ export function hub(server, isReady = () => true) {
     }
   }
   function broadcast(data) {
+    if (data.type === "ball") {
+      delay = Date.now() - data.time;
+      if (delay > 1000)
+        console.warn(
+          JSON.stringify({ event: "late_fanout", seq: data.seq, delay }),
+        );
+    }
     for (const ws of wss.clients) {
       if (!ws.ready) continue;
       if (data.type === "ball") deliver(ws, data);
@@ -127,7 +144,7 @@ export function hub(server, isReady = () => true) {
   });
   if (process.env.REDIS_URL) {
     pub = createClient({ url: process.env.REDIS_URL });
-    const sub = pub.duplicate();
+    sub = pub.duplicate();
     server.on("close", () => {
       if (sub.isOpen) sub.destroy();
     });
@@ -151,11 +168,25 @@ export function hub(server, isReady = () => true) {
       )
       .catch(console.error);
   }
-  return (data) => {
+  function emit(data) {
     broadcast(data);
     if (pub?.isReady)
       pub
         .publish("krikbuzz:demo", JSON.stringify({ origin: instance, data }))
         .catch(console.error);
+  }
+  emit.metrics = () => ({
+    clients: wss.clients.size,
+    delay,
+    redis: !pub
+      ? "disabled"
+      : pub.isReady && sub.isReady
+        ? "connected"
+        : "reconnecting",
+  });
+  emit.close = () => {
+    for (const socket of wss.clients) socket.terminate();
+    wss.close();
   };
+  return emit;
 }

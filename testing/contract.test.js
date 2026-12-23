@@ -116,6 +116,7 @@ test(
     const posted = await api(match + "chat", payload);
     assert.equal((await api(match + "chat", payload))._id, posted._id);
     await api(match + "chat/" + posted._id + "/report", {});
+    await api("admin/overview", undefined, 403);
     await api("admin/reports", undefined, 403);
     for (let i = 0; i < 3; i++)
       await api(match + "chat", { text: "great game" });
@@ -190,6 +191,9 @@ test(
       .db()
       .collection("users")
       .updateOne({ email: account.email }, { $set: { role: "admin" } });
+    const metrics = await api("admin/overview");
+    assert.ok(metrics.clients >= 49);
+    assert.equal(metrics.ai.provider, "local");
     const [report] = (await api("admin/reports")).reports;
     await api("admin/reports/" + report._id + "/resolve", { action: "hide" });
     assert.ok(

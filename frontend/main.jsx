@@ -18,6 +18,7 @@ import { Innings, useTimeline } from "./Innings.jsx";
 import { situation } from "../shared/stats.js";
 import { Chat } from "./Chat.jsx";
 import { Preferences, MiniScore } from "./Preferences.jsx";
+import { Admin } from "./Admin.jsx";
 import "./style.css";
 
 const tabs = ["Live feed", "Scorecard", "Fan chat", "Leaderboard", "Insights"];
@@ -454,6 +455,7 @@ function App() {
         </div>
       </header>
       <main className="wrap">
+        {user?.role === "admin" && <Admin busy={busy} action={action} />}
         {error && !dialog.current?.open && (
           <div role="alert" className="err">
             {error}{" "}

@@ -40,8 +40,23 @@ export function hub(server, isReady = () => true) {
   }
   wss.on("connection", async (ws, req) => {
     ws.on("error", () => {});
+    if (wss.clients.size > 1000) return ws.close(1013, "Capacity reached");
     if (!isReady()) return ws.close(1013, "Storage initializing");
     try {
+      const origin = req.headers.origin;
+      if (origin) {
+        let url;
+        try {
+          url = new URL(origin);
+        } catch {
+          return ws.close(1008);
+        }
+        if (
+          !["http:", "https:"].includes(url.protocol) ||
+          url.host !== req.headers.host
+        )
+          return ws.close(1008);
+      }
       const q = new URL(req.url, "http://localhost").searchParams;
       const cursors = q.getAll("since");
       const seq = sequence(cursors[0]);
@@ -75,7 +90,7 @@ export function hub(server, isReady = () => true) {
       ws.terminate();
     }
   });
-  setInterval(() => {
+  const ping = setInterval(() => {
     for (const ws of wss.clients) {
       if (!ws.alive) ws.terminate();
       else {
@@ -104,17 +119,33 @@ export function hub(server, isReady = () => true) {
       busy = false;
     }
   }
-  setInterval(recover, 350);
+  const repair = setInterval(recover, 350);
+  server.on("close", () => {
+    clearInterval(ping);
+    clearInterval(repair);
+    if (pub?.isOpen) pub.destroy();
+  });
   if (process.env.REDIS_URL) {
     pub = createClient({ url: process.env.REDIS_URL });
     const sub = pub.duplicate();
+    server.on("close", () => {
+      if (sub.isOpen) sub.destroy();
+    });
+    sub.on("ready", () => broadcast({ type: "resync" }));
     for (const c of [pub, sub]) c.on("error", (e) => console.warn(e.message));
     pub.connect().catch(console.error);
     sub
       .connect()
       .then(() =>
         sub.subscribe("krikbuzz:demo", (raw) => {
-          const { origin, data } = JSON.parse(raw);
+          let message;
+          try {
+            message = JSON.parse(raw);
+          } catch {
+            return;
+          }
+          if (!message?.data?.type) return;
+          const { origin, data } = message;
           if (origin !== instance) broadcast(data);
         }),
       )

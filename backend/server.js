@@ -181,7 +181,8 @@ function refreshBoard() {
   setTimeout(async () => {
     dirty = false;
     try {
-      emit({ type: "leaderboard", leaderboard: await board() });
+      const { version = 0 } = await matches.findOne(demo);
+      emit({ type: "leaderboard", version, leaderboard: await board() });
     } catch {
       console.warn("Leaderboard refresh failed");
     } finally {

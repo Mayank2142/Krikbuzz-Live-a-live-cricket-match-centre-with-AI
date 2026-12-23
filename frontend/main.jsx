@@ -118,7 +118,8 @@ function App() {
       watchdog,
       closed = false,
       delay = 500;
-    let revision = 0;
+    let revision = 0,
+      boardVersion = -1;
     const leaders = (version = ++revision) =>
       api("leaderboard")
         .then((x) => {
@@ -133,10 +134,11 @@ function App() {
           ? "Connecting to match storage…"
           : "Offline · retrying",
       );
-      timer = setTimeout(connect, delay);
+      timer = setTimeout(connect, delay + Math.random() * delay * 0.3);
       delay = Math.min(delay * 2, 8000);
     }
     async function connect() {
+      timer = null;
       try {
         const [m] = await api("/api/matches");
         if (closed) return;
@@ -205,6 +207,7 @@ function App() {
         socket.onclose = retry;
         socket.onmessage = ({ data }) => {
           const x = JSON.parse(data);
+          if (x.type === "resync") return reconnect();
           keepSummary(x);
           if (x.type === "ball") {
             if (x.seq <= last.current) return;
@@ -221,6 +224,8 @@ function App() {
               );
           } else if (x.type === "chat") addChat([x]);
           else if (x.type === "leaderboard") {
+            if (x.version < boardVersion) return;
+            boardVersion = x.version ?? boardVersion;
             if (x.leaderboard) {
               revision++;
               B(x.leaderboard);
@@ -236,8 +241,19 @@ function App() {
         retry(error.status === 503);
       }
     }
+    function resume() {
+      if (!closed && socket?.readyState === WebSocket.CLOSED && timer) {
+        clearTimeout(timer);
+        timer = null;
+        connect();
+      }
+    }
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
     connect();
     return () => {
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
       closed = true;
       clearTimeout(watchdog);
       clearTimeout(timer);

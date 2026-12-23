@@ -81,6 +81,10 @@ test(
       });
       assert.equal(code, 1008);
     }
+    const foreign = new WebSocket("ws://" + host + "/ws?matchId=demo", {
+      origin: "https://foreign.invalid",
+    });
+    assert.equal((await once(foreign, "close"))[0], 1008);
     const account = {
       name: "Test",
       email: "fan@example.org",

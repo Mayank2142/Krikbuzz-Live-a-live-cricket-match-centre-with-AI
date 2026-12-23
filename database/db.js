@@ -65,7 +65,7 @@ export async function tick(force = false, event) {
   return atomic(async (opts) => {
     const m = await matches.findOneAndUpdate(
       { ...demo, ...(force ? {} : { due: { $lte: Date.now() } }) },
-      { $set: { due: Date.now() + 2300 }, $inc: { seq: 1 } },
+      { $set: { due: Date.now() + 2300 }, $inc: { seq: 1, version: 1 } },
       opts,
     );
     if (!m) return;

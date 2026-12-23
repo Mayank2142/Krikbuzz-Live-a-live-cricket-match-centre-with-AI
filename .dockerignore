@@ -5,6 +5,7 @@
 !frontend/**
 !backend/
 !backend/*.js
+!backend/commentary.json
 !database/
 !database/db.js
 **/.env*

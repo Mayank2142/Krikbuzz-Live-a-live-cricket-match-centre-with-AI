@@ -1,0 +1,11 @@
+{
+  "0": "Dot ball for {batter}.",
+  "1": "A single for {batter}.",
+  "2": "Two runs for {batter}!",
+  "3": "Three runs for {batter}!",
+  "4": "Four for {batter}!",
+  "6": "Six for {batter}!",
+  "W": "{batter} is out!",
+  "Wd": "Wide, one extra for the team.",
+  "Nb": "No-ball, one extra for the team."
+}

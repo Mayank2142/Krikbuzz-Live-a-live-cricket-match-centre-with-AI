@@ -155,6 +155,16 @@ api.get("/balls", async (req, res) => {
   }
   res.end("]}");
 });
+api.get("/summary", async (req, res) => {
+  const latest = await balls.findOne(
+    { matchId: "demo", summary: { $exists: true } },
+    {
+      sort: { seq: -1 },
+      projection: { _id: 0, seq: 1, innings: 1, summary: 1 },
+    },
+  );
+  res.json({ latest });
+});
 api.get("/leaderboard", async (req, res) =>
   res.json({ leaderboard: await board() }),
 );

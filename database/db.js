@@ -27,6 +27,10 @@ export async function init() {
       { unique: true },
     ),
     chat.createIndex({ matchId: 1, time: -1 }),
+    balls.createIndex(
+      { matchId: 1, seq: -1, innings: 1 },
+      { partialFilterExpression: { summary: { $exists: true } } },
+    ),
   ]);
   await matches.updateOne(
     demo,

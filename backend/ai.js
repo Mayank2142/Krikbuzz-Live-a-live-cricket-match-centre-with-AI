@@ -187,7 +187,7 @@ export async function enrich(b, save) {
   if (s.ended) {
     const highlights = [facts(s).score, facts(s).top, facts(s).rate];
     const title = await model(
-      "Write a short cricket innings headline without numbers, using only these facts.",
+      "Write a short cricket innings summary in one sentence. State the team and supplied outcome, and nothing else. Do not include numbers or invent any details.",
       cloudflare
         ? {
             team: s.team,
@@ -202,7 +202,10 @@ export async function enrich(b, save) {
     );
     await save({
       summary: {
-        title: title && !/\d/.test(title) ? title : "Innings complete",
+        title:
+          title && title.length < 120 && !/[\d\n]/.test(title)
+            ? title
+            : "Innings complete",
         highlights,
       },
     });

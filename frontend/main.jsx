@@ -41,6 +41,7 @@ function App() {
     [tab, T] = useState(0),
     [chat, C] = useState([]),
     [board, B] = useState([]),
+    [lastSummary, setLastSummary] = useState(read("lastSummary")),
     [user, U] = useState(read("session")?.user),
     [error, E] = useState(""),
     [choice, P] = useState(read("pick")),
@@ -64,6 +65,17 @@ function App() {
         .then((s) => N(!!s))
         .catch(() => {});
   }, []);
+  function keepSummary(x) {
+    if (!x?.summary) return;
+    setLastSummary((old) =>
+      !old || old.seq <= x.seq ? { seq: x.seq, summary: x.summary } : old,
+    );
+  }
+  useEffect(() => {
+    if (lastSummary)
+      localStorage.setItem("lastSummary", JSON.stringify(lastSummary));
+    else localStorage.removeItem("lastSummary");
+  }, [lastSummary]);
   function addChat(items) {
     C((old) =>
       [...new Map([...old, ...items].map((x) => [x._id, x])).values()]
@@ -92,6 +104,7 @@ function App() {
         if (closed) return;
         if (last.current > m.seq) {
           last.current = 0;
+          setLastSummary(null);
           F([]);
         }
         const cached = last.current;
@@ -130,6 +143,9 @@ function App() {
               })
               .catch((e) => E(e.message));
           leaders();
+          api("summary")
+            .then(({ latest }) => keepSummary(latest))
+            .catch(() => {});
           api("chat")
             .then((x) => addChat(x.messages))
             .catch((e) => E(e.message));
@@ -137,6 +153,7 @@ function App() {
         socket.onclose = retry;
         socket.onmessage = ({ data }) => {
           const x = JSON.parse(data);
+          keepSummary(x);
           if (x.type === "ball") {
             if (x.seq <= last.current) return;
             if (x.seq !== last.current + 1) return socket.close();
@@ -211,7 +228,7 @@ function App() {
       });
   }
   const speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const summary = feed.find((x) => x.summary)?.summary;
+  const summary = lastSummary?.summary ?? feed.find((x) => x.summary)?.summary;
   const recent = feed
     .filter((x) => x.innings === b.innings && x.over === b.over)
     .reverse();

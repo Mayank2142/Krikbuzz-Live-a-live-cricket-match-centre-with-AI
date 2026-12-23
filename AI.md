@@ -24,3 +24,7 @@ Identical batter and delivery facts reuse a commentary line. Headlines reuse tea
 
 When limits are reached or the provider fails, the live feed retains immediate template commentary and Q&A uses local patterns. Configured chat fails closed with HTTP 503 if moderation cannot run. Quota errors pause outbound calls for at least a minute. Offline tests use mocked responses and do not certify live model quality.
 
+
+## Immediate commentary
+
+The first WebSocket delivery includes a reviewed Cloudflare-generated line selected by delivery outcome, with the actual batter inserted for legal balls. The nine source phrases are in backend/commentary.json. To regenerate them using nine live calls, run node --env-file=.env testing/generate-commentary.js and review the changes before committing. The field commentarySource distinguishes ai-template from asynchronous ai updates. Identical requests may reuse previous model output. This design avoids waiting for a fresh model request per ball. The latest completed innings summary is available from GET /api/matches/demo/summary even after its last ball leaves the visible feed.

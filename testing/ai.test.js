@@ -81,3 +81,12 @@ test("unsupported instructions and historical questions are refused before infer
     assert.equal(await answer(q, start()), facts(start()).unknown);
   assert.equal(mock.mock.calls.length, 0);
 });
+test("each simulated outcome has a grounded AI-generated line before any network request", async () => {
+  const { validLine } = await import("../backend/ai.js");
+  for (const innings of [1, 2])
+    for (const result of [0, 1, 2, 3, 4, 6, "Wd", "Nb", "W"]) {
+      const b = play(start(innings), 1, result);
+      assert.equal(b.commentarySource, "ai-template");
+      assert.ok(validLine(b.commentary, b), b.commentary);
+    }
+});

@@ -1,3 +1,4 @@
+import commentary from "./commentary.json" with { type: "json" };
 export const buckets = ["0-5", "6-10", "11+"];
 export const bucket = (r) => (r < 6 ? 0 : r <= 10 ? 1 : 2);
 export const points = (guess, r) =>
@@ -74,17 +75,7 @@ export function play(
     s.legalBalls === 120 ||
     !!(s.target && s.runs >= s.target);
   const result = event === "W" && !wicket ? 0 : event;
-  const outcome = {
-    Wd: "Wide",
-    Nb: "No ball",
-    W: "Out",
-    0: "Dot ball",
-    1: "Single",
-    2: "Two runs",
-    3: "Three runs",
-    4: "Four",
-    6: "Six",
-  }[result];
+
   return {
     type: "ball",
     matchId: "demo",
@@ -100,17 +91,8 @@ export function play(
     batter: batter.name,
     score: s,
     next: next(s),
-    commentary:
-      outcome +
-      " · " +
-      batter.name +
-      " at the crease. " +
-      s.team +
-      " " +
-      s.runs +
-      "/" +
-      s.wickets +
-      ".",
+    commentary: commentary[result].replace("{batter}", batter.name),
+    commentarySource: "ai-template",
     time: Date.now(),
   };
 }

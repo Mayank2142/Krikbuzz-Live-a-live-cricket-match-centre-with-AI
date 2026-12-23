@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { analyse, compact, oversText, situation } from "../shared/stats.js";
 
 function extend(current, feed) {
@@ -158,10 +158,105 @@ function Batting({ s, a }) {
     </>
   );
 }
-function Momentum({ a, s }) {
+function Pace({ api, s, a }) {
+  const [reference, save] = useState(null);
+  useEffect(() => {
+    if (!s.target) return;
+    let active = true;
+    api("innings/" + (s.innings - 1))
+      .then((data) => {
+        if (active && data.score.ended && data.score.runs + 1 === s.target)
+          save(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [s.innings, s.target]);
+  if (!s.target || reference?.innings !== s.innings - 1) return null;
+  const first = analyse(reference.deliveries);
+  const max = Math.ceil(Math.max(first.runs, s.runs, 1) / 40) * 40;
+  const x = (balls) => 32 + balls * 3.2,
+    y = (runs) => 156 - (140 * runs) / max;
+  function path(overs) {
+    let balls = 0;
+    return (
+      "M32 156" +
+      overs.map((o) => " L" + x((balls += o.balls)) + " " + y(o.total)).join("")
+    );
+  }
+  const completed = Math.min(
+    Math.floor(first.legal / 6),
+    Math.floor(a.legal / 6),
+  );
+  const margin = completed
+    ? a.overs[completed - 1].total - first.overs[completed - 1].total
+    : 0;
+  const comparison = completed
+    ? "After " +
+      completed +
+      (completed === 1 ? " over, " : " overs, ") +
+      s.team +
+      (margin === 0
+        ? " were level."
+        : " were " +
+          Math.abs(margin) +
+          (Math.abs(margin) === 1 ? " run " : " runs ") +
+          (margin > 0 ? "ahead." : "behind."))
+    : "Comparison starts after one completed over.";
+  return (
+    <div className="pace">
+      <h3>Chase comparison</h3>
+      <div className="key">
+        <b>
+          {reference.score.team} · {first.runs}
+        </b>
+        <b>
+          {s.team} · {a.runs}
+        </b>
+      </div>
+      <svg
+        viewBox="0 0 440 184"
+        role="img"
+        aria-label={"Cumulative runs by over. " + comparison}
+      >
+        {[0, 1, 2, 3, 4].map((i) => (
+          <g key={i}>
+            <path stroke="#d9e7e2" d={"M32 " + y((i * max) / 4) + "h384"} />
+            <text x="26" y={y((i * max) / 4) + 4} textAnchor="end">
+              {(i * max) / 4}
+            </text>
+            <text x={x(i * 30)} y="177" textAnchor="middle">
+              {i * 5}
+            </text>
+          </g>
+        ))}
+        <path
+          d={path(first.overs)}
+          stroke="#644ac3"
+          strokeWidth="3"
+          strokeDasharray="6 4"
+          fill="none"
+        />
+        <path d={path(a.overs)} stroke="#007659" strokeWidth="3" fill="none" />
+        <circle cx={x(a.legal)} cy={y(a.runs)} r="4" fill="#007659" />
+      </svg>
+      <p>{comparison}</p>
+    </div>
+  );
+}
+function Momentum({ a, s, api }) {
   const [pick, set] = useState(null);
   const max = Math.max(6, ...a.overs.map((o) => o.runs));
   const selected = a.overs.find((x) => x.number === pick) || a.overs.at(-1);
+  const chart = useRef();
+  useEffect(() => {
+    if (!chart.current || pick !== null) return;
+    const active = chart.current.querySelector("[aria-pressed=true]");
+    if (active)
+      chart.current.scrollLeft =
+        active.offsetLeft + active.offsetWidth - chart.current.clientWidth + 12;
+  }, [selected?.number, pick]);
   if (!selected) return <p>Waiting for the first ball.</p>;
   return (
     <>
@@ -182,7 +277,7 @@ function Momentum({ a, s }) {
       <p className="legend">
         Select a bar to inspect an over. <span>●</span> Wicket
       </p>
-      <div className="bars" role="group" aria-label="Over runs">
+      <div ref={chart} className="bars" role="group" aria-label="Over runs">
         {Array.from({ length: 20 }, (_, i) => {
           const o = a.overs[i];
           if (!o)
@@ -248,6 +343,7 @@ function Momentum({ a, s }) {
           </p>
         </>
       )}
+      <Pace api={api} s={s} a={a} />
       <h3>Fall of wickets</h3>
       {!a.falls.length && <p>No wickets yet.</p>}
       {a.falls.map((f) => (
@@ -323,7 +419,7 @@ export function Innings({ api, timeline, b, insights }) {
       )}
       {s &&
         (insights ? (
-          a && <Momentum key={s.innings} a={a} s={s} />
+          a && <Momentum api={api} key={s.innings} a={a} s={s} />
         ) : (
           <Batting s={s} a={a} />
         ))}

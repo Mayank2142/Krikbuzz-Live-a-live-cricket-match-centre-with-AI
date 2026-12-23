@@ -36,7 +36,7 @@ button:focus-visible,
 input:focus-visible {
   outline: 3px solid #ea8a30;
 }
-svg {
+svg.lucide {
   width: 19px;
   height: 19px;
   flex: none;
@@ -667,4 +667,80 @@ dialog input {
 .figures.personal {
   grid-template-columns: repeat(3, 1fr);
   margin-bottom: 12px;
+}
+.context,
+.crease,
+.pace .key {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+}
+.context,
+.crease {
+  margin: 8px 0 14px;
+  color: #cee7df;
+  font-size: 14px;
+}
+.crease {
+  border-top: 1px solid #ffffff30;
+  padding-top: 11px;
+}
+.crease span:last-child {
+  margin-left: auto;
+}
+.context strong {
+  color: #c3fb84;
+}
+.bars {
+  position: relative;
+}
+.pace {
+  border-top: 1px solid #dfebe6;
+  margin-top: 20px;
+}
+.pace svg {
+  height: auto;
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  font-size: 14px;
+  fill: #526a69;
+  font-variant-numeric: tabular-nums;
+}
+.pace .key {
+  font-size: 13px;
+  margin: 10px 0;
+  color: #644ac3;
+}
+.pace .key b:last-child {
+  color: #007659;
+}
+.pace .key b:before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  border-top: 3px dashed;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.pace .key b:last-child:before {
+  border-top-style: solid;
+}
+@media (max-width: 600px) {
+  .context,
+  .crease {
+    gap: 5px 8px;
+    font-size: 12px;
+  }
+  .left section:has(.innings) {
+    max-height: none;
+    overflow: visible;
+  }
+  .innings {
+    min-width: 0;
+  }
+  .bars {
+    scrollbar-width: thin;
+  }
 }

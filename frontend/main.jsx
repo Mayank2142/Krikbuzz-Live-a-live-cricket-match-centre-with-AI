@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { Innings, useTimeline } from "./Innings.jsx";
+import { situation } from "../shared/stats.js";
 import "./style.css";
 const root = "/api/matches/demo/";
 const tabs = ["Live feed", "Scorecard", "Fan chat", "Leaderboard", "Insights"];
@@ -452,22 +453,31 @@ function App() {
                   {s.target ? s.target - 1 + " runs" : "Yet to bat"}
                 </div>
               </div>
-              <p>
-                CRR <b>{s.runRate.toFixed(2)}</b>　{" "}
-                {s.ended
-                  ? "Innings complete"
-                  : s.target
-                    ? "Need " +
-                      (s.target - s.runs) +
-                      " off " +
-                      (120 - s.legalBalls)
-                    : s.batters[s.strike].name +
-                      "*  " +
-                      s.batters[s.strike].runs +
-                      " (" +
-                      s.batters[s.strike].balls +
-                      ")"}
-              </p>
+              <div className="context">
+                <span>
+                  CRR <b>{s.runRate.toFixed(2)}</b>
+                </span>
+                <span>{situation(s)}</span>
+                {s.freeHit && !s.ended && <strong>Free hit</strong>}
+              </div>
+              {!s.ended && (
+                <div className="crease">
+                  {[s.strike, s.partner].map((index, i) => {
+                    const p = s.batters[index];
+                    return (
+                      <span key={index}>
+                        {p.name}
+                        {!i && "*"} <b>{p.runs}</b> ({p.balls})
+                      </span>
+                    );
+                  })}
+                  {b.bowler && (
+                    <span>
+                      {b.complete ? "Last over" : "Bowling"} · <b>{b.bowler}</b>
+                    </span>
+                  )}
+                </div>
+              )}
               <div className="over">
                 <b>Over {b.over}</b>
                 {recent.map((x) => (

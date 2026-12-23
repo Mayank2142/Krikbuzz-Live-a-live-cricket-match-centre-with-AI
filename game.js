@@ -28,6 +28,8 @@ export const start = (innings = 1, target = null) => ({
   ended: false,
 });
 export function next(s) {
+  if (!s.ended && s.legalBalls % 6 === 0 && !s.overRuns)
+    return { innings: s.innings, over: s.legalBalls / 6 + 1 };
   return s.ended || s.legalBalls >= 114
     ? { innings: s.innings + 1, over: 1 }
     : { innings: s.innings, over: Math.floor(s.legalBalls / 6) + 2 };

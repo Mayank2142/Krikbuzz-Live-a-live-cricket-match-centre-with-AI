@@ -45,7 +45,7 @@ Open http://localhost:3000. The demo starts a single-node MongoDB replica set on
 
 The simulator stores a delivery, advances the score and settles predictions in a MongoDB transaction. Each match uses a continuous sequence across innings. The public leaderboard event carries a batched snapshot so each connected browser can apply the update without reloading standings. Private prediction history stays on the authenticated route.
 
-Use a single unsigned decimal integer for each cursor. HTTP replay accepts an inclusive `through` bound and an exclusive `since` bound. Invalid cursors return HTTP 400 or WebSocket close code 1008. The browser reconnects after nine seconds without a new delivery. Only contiguous sequences advance its cursor. The current scorecard and timeline can be read offline after they have loaded and browser storage is available. Earlier innings and the comparison with the previous innings need a connection.
+Use a single unsigned decimal integer for each cursor. HTTP replay accepts an inclusive `through` bound and an exclusive `since` bound. Invalid cursors return HTTP 400 or WebSocket close code 1008. After 6.5 seconds without a ball, the browser switches to [HTTP backup](docs/ENGINEERING.md#connection-fallback) and retries WebSockets automatically. Only contiguous sequences advance its cursor. The current scorecard and timeline can be read offline after they have loaded and browser storage is available. Earlier innings and the comparison with the previous innings need a connection.
 
 ## Production
 

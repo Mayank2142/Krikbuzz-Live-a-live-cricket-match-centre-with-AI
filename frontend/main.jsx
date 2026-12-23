@@ -1,3 +1,4 @@
+import { followMatch } from "./follow.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -62,6 +63,7 @@ function App() {
   }
   const [feed, F] = useState(read("feed") || []),
     [status, S] = useState("Connecting"),
+    [backup, setBackup] = useState(false),
     [filter, setFilter] = useState("All"),
     [tab, T] = useState(0),
     [chat, C] = useState([]),
@@ -82,7 +84,9 @@ function App() {
     [busy, D] = useState(false);
   const dialog = useRef(),
     alertRef = useRef(false),
-    last = useRef(feed[0]?.seq || 0);
+    initialSeq = useRef(feed[0]?.seq || 0);
+  const connection =
+    backup && status === "Live" ? "Live · HTTP backup" : status;
   const timeline = useTimeline(feed, status, api, read);
   const visible = feed.filter(
     (x) =>
@@ -150,174 +154,125 @@ function App() {
     );
   }
   useEffect(() => {
-    let socket,
-      timer,
-      watchdog,
-      closed = false,
-      delay = 500;
     let revision = 0,
-      boardVersion = -1;
-    const leaders = (version = ++revision) =>
-      api("leaderboard")
-        .then((x) => {
-          if (version === revision && x.version >= boardVersion) {
-            B(x.leaderboard);
-            boardVersion = x.version;
-            api("leaderboard?scope=game")
-              .then((r) => {
-                if (r.version >= boardVersion) setGameBoard(r.leaderboard);
-              })
-              .catch(() => {});
-          }
+      boardVersion = -1,
+      chatRequest = 0,
+      stopped = false;
+    const removed = new Set();
+    function leaders() {
+      const request = ++revision;
+      Promise.all([api("leaderboard"), api("leaderboard?scope=game")])
+        .then(([all, game]) => {
+          if (stopped || request !== revision || all.version < boardVersion)
+            return;
+          B(all.leaderboard);
+          boardVersion = all.version;
+          if (game.version >= boardVersion) setGameBoard(game.leaderboard);
         })
-        .catch((e) => E(e.message));
-    function retry(waiting = false) {
-      clearTimeout(watchdog);
-      if (closed) return;
-      S(
-        waiting === true
-          ? "Connecting to match storage…"
-          : "Offline · retrying",
-      );
-      timer = setTimeout(connect, delay + Math.random() * delay * 0.3);
-      delay = Math.min(delay * 2, 8000);
+        .catch(() => {});
     }
-    async function connect() {
-      timer = null;
-      try {
-        const [m] = await api("/api/matches");
-        if (closed) return;
-        if (last.current > m.seq) {
-          boardVersion = -1;
-          setGameBoard([]);
-          B([]);
-          last.current = 0;
-          setLastSummary(null);
-          F([]);
-        }
-        const cached = last.current;
-        if (!cached) last.current = Math.max(0, m.seq - 40);
-        socket = new WebSocket(
-          (location.protocol === "https:" ? "wss" : "ws") +
-            "://" +
-            location.host +
-            "/ws?matchId=demo&since=" +
-            last.current,
-        );
-        // A broken radio link may never deliver a close frame. Detach before opening a replacement.
-        const current = socket;
-        function reconnect() {
-          if (closed || socket !== current) return;
-          current.onmessage = current.onopen = current.onclose = null;
-          current.close();
-          retry();
-        }
-        function arm() {
-          clearTimeout(watchdog);
-          watchdog = setTimeout(reconnect, 9000);
-        }
-        arm();
-        const removed = new Set();
-        socket.onopen = () => {
-          C([]);
-          arm();
-          delay = 500;
-          S(last.current < m.seq ? "Catching up" : "Live");
-          // A disconnected client may have missed patches for older balls.
-          if (cached)
-            api(
-              "balls?since=" + Math.max(0, cached - 60) + "&through=" + cached,
+    function receive(x, fresh) {
+      keepSummary(x);
+      if (x.type === "ball") {
+        F((old) => [x, ...old].slice(0, 60));
+        if (!fresh || Math.abs(Date.now() - x.time) > 5000) return;
+        if (!document.hidden) show(x);
+        if (alertRef.current && x.wicket)
+          navigator.serviceWorker?.ready
+            .then((r) =>
+              r.showNotification("Wicket! " + x.batter, {
+                body: x.commentary,
+                tag: "demo-" + x.seq,
+              }),
             )
-              .then(({ balls }) => {
-                const saved = new Map(balls.map((x) => [x.seq, x]));
-                F((old) =>
-                  old.map((item) => {
-                    const stored = saved.get(item.seq);
-                    if (!stored) return item;
-                    return {
-                      ...item,
-                      commentary: ["ai", "ai-cache"].includes(
-                        stored.commentarySource,
-                      )
-                        ? stored.commentary
-                        : item.commentary,
-                      summary: stored.summary ?? item.summary,
-                    };
-                  }),
-                );
-              })
-              .catch((e) => E(e.message));
-          leaders();
-          api("summary")
-            .then(({ latest }) => keepSummary(latest))
             .catch(() => {});
-          api("chat")
-            .then((x) => {
-              if (socket === current)
-                addChat(x.messages.filter((m) => !removed.has(m._id)));
-            })
-            .catch((e) => E(e.message));
-        };
-        socket.onclose = retry;
-        socket.onmessage = ({ data }) => {
-          const x = JSON.parse(data);
-          if (x.type === "resync") return reconnect();
-          keepSummary(x);
-          if (x.type === "ball") {
-            if (x.seq <= last.current) return;
-            if (x.seq !== last.current + 1) return reconnect();
-            arm();
-            last.current = x.seq;
-            if (x.seq >= m.seq) S("Live");
-            if (x.seq > m.seq && !document.hidden) show(x);
-            F((old) => [x, ...old].slice(0, 60));
-            if (alertRef.current && x.wicket && x.seq > m.seq)
-              navigator.serviceWorker?.ready.then((r) =>
-                r.showNotification("Wicket! " + x.batter, {
-                  body: x.commentary,
-                  tag: "demo-" + x.seq,
+      } else if (x.type === "removed") {
+        removed.add(x.id);
+        C((old) => old.filter((m) => m._id !== x.id));
+      } else if (x.type === "chat" && !removed.has(x._id)) addChat([x]);
+      else if (x.type === "leaderboard") {
+        if (x.version < boardVersion) return;
+        boardVersion = x.version ?? boardVersion;
+        if (x.leaderboard) {
+          revision++;
+          B(x.leaderboard);
+          if (x.gameBoard) setGameBoard(x.gameBoard);
+        } else leaders();
+      } else if (x.type === "update") {
+        F((old) =>
+          old.map((item) =>
+            item.seq === x.seq ? { ...item, ...x, type: "ball" } : item,
+          ),
+        );
+      }
+    }
+    const stop = followMatch({
+      api,
+      initial: initialSeq.current,
+      status(label, backup) {
+        S(label);
+        setBackup(backup);
+      },
+      reset() {
+        boardVersion = -1;
+        revision++;
+        setGameBoard([]);
+        B([]);
+        C([]);
+        removed.clear();
+        setLastSummary(null);
+        F([]);
+      },
+      receive,
+      sync(cursor, active, polling) {
+        const request = ++chatRequest;
+        if (!polling) C([]);
+        api("chat")
+          .then(({ messages }) => {
+            if (!active() || request !== chatRequest) return;
+            const visible = messages.filter((m) => !removed.has(m._id));
+            if (polling) C(visible.reverse());
+            else addChat(visible);
+          })
+          .catch(() => {});
+        leaders();
+        api("summary")
+          .then(({ latest }) => {
+            if (active()) keepSummary(latest);
+          })
+          .catch(() => {});
+        if (cursor)
+          api(
+            "balls?since=" +
+              Math.max(0, cursor - (polling ? 8 : 60)) +
+              "&through=" +
+              cursor,
+          )
+            .then(({ balls }) => {
+              if (!active()) return;
+              const saved = new Map(balls.map((x) => [x.seq, x]));
+              F((old) =>
+                old.map((item) => {
+                  const stored = saved.get(item.seq);
+                  if (!stored) return item;
+                  return {
+                    ...item,
+                    commentary: ["ai", "ai-cache"].includes(
+                      stored.commentarySource,
+                    )
+                      ? stored.commentary
+                      : item.commentary,
+                    summary: stored.summary ?? item.summary,
+                  };
                 }),
               );
-          } else if (x.type === "removed") {
-            removed.add(x.id);
-            C((old) => old.filter((m) => m._id !== x.id));
-          } else if (x.type === "chat" && !removed.has(x._id)) addChat([x]);
-          else if (x.type === "leaderboard") {
-            if (x.version < boardVersion) return;
-            boardVersion = x.version ?? boardVersion;
-            if (x.leaderboard) {
-              revision++;
-              B(x.leaderboard);
-              if (x.gameBoard) setGameBoard(x.gameBoard);
-            } else leaders();
-          } else if (x.type === "update")
-            F((old) =>
-              old.map((item) =>
-                item.seq === x.seq ? { ...item, ...x, type: "ball" } : item,
-              ),
-            );
-        };
-      } catch (error) {
-        retry(error.status === 503);
-      }
-    }
-    function resume() {
-      if (!closed && socket?.readyState === WebSocket.CLOSED && timer) {
-        clearTimeout(timer);
-        timer = null;
-        connect();
-      }
-    }
-    window.addEventListener("online", resume);
-    document.addEventListener("visibilitychange", resume);
-    connect();
+            })
+            .catch(() => {});
+      },
+    });
     return () => {
-      window.removeEventListener("online", resume);
-      document.removeEventListener("visibilitychange", resume);
-      closed = true;
-      clearTimeout(watchdog);
-      clearTimeout(timer);
-      socket?.close();
+      stopped = true;
+      stop();
     };
   }, []);
   useEffect(() => {
@@ -518,7 +473,7 @@ function App() {
           logout={logout}
           action={action}
         />
-        {s && <MiniScore s={s} status={status} />}
+        {s && <MiniScore s={s} status={connection} />}
         {!s ? (
           <section className="skeleton" role="status">
             <Vector type="loading" />
@@ -535,7 +490,7 @@ function App() {
               <Showcase event={status === "Live" ? event : null} />
               <div className="row">
                 <b className="live" role="status">
-                  ● {status}
+                  ● {connection}
                   {status !== "Live" &&
                     " · " + new Date(b.time).toLocaleTimeString()}
                 </b>

@@ -123,6 +123,10 @@ try {
     last,
     { timeout: 18000 },
   );
+  await stalled
+    .locator(".hero .live")
+    .filter({ hasText: /^● Live$/ })
+    .waitFor({ timeout: 15000 });
   assert.ok(connections >= 2);
   assert.deepEqual(errors, []);
   const seqs = await stalled

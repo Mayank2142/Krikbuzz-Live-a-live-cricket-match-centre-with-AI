@@ -26,9 +26,7 @@ await enrich({ ...b, score: { ...b.score, ended: true } }, (patch) =>
 assert.ok(patches.some((x) => x.commentary));
 assert.ok(
   patches.some(
-    (x) =>
-      x.summary?.highlights.length === 3 &&
-      x.summary.title !== "Innings complete",
+    (x) => x.summary?.highlights.length === 3 && x.summary.source === "ai",
   ),
 );
 console.log(provider, "basic checks passed");

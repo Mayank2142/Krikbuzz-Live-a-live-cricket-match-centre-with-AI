@@ -260,7 +260,19 @@ api.post("/predictions", auth, async (req, res) => {
   refreshBoard();
 });
 api.post("/chat", auth, async (req, res) => {
-  const text = req.body?.text;
+  const raw = req.body?.text;
+  const text =
+    typeof raw === "string"
+      ? raw.replace(
+          /[\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,
+          "",
+        )
+      : raw;
+  check(
+    typeof text === "string" && /[^\p{Cc}\p{Cf}\s]/u.test(text),
+    400,
+    "Enter a visible message.",
+  );
   check(valid(text, 300), 400, "Use 1–300 characters.");
   await reserve(req.user);
   const safe = await moderate(text);

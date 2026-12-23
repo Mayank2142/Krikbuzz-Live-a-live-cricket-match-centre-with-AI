@@ -1,3 +1,4 @@
+import { detailAnswer } from "./details.js";
 import { facts } from "./game.js";
 const { CF_ACCOUNT_ID, CF_API_TOKEN } = process.env;
 const cloudflare = Boolean(CF_ACCOUNT_ID || CF_API_TOKEN);
@@ -92,7 +93,7 @@ async function request(system, data) {
 export async function moderate(text) {
   if (
     /\b(f+u+c+k\w*|shit\w*|bitch\w*|assholes?|idiots?|morons?|stupid|loser|trash|kill yourself|bastard|chutiya|madarchod|bhenchod|dickhead)\b/i.test(
-      text.normalize("NFKC").replace(/[\u200b-\u200f]/g, ""),
+      text.normalize("NFKC").replace(/\p{Cf}/gu, ""),
     )
   )
     return false;
@@ -103,7 +104,6 @@ export async function moderate(text) {
   );
   return verdict === "SAFE" ? true : verdict === "BLOCK" ? false : null;
 }
-import { detailAnswer } from "./details.js";
 export async function answer(question, s, load) {
   const options = facts(s);
   const input = question.normalize("NFKC").replace(/[\u200B-\u200F]/g, "");
@@ -164,6 +164,7 @@ const outcomes = {
   Nb: "no-ball",
 };
 export function validLine(line, b) {
+  if (typeof line !== "string") return false;
   const lower = line.toLowerCase();
   if (
     !line ||
@@ -177,9 +178,38 @@ export function validLine(line, b) {
     /\b(dot ball|single|two runs|three runs|four|six|out|wide|no-ball)\b/g,
   );
   if (matches?.length !== 1 || matches[0] !== outcomes[b.result]) return false;
+  // Accept a single outcome with the recorded batter or one team extra. No extra claims.
+  const event = outcomes[b.result];
+  const name = b.batter.toLowerCase();
+  const phrase = lower.replace(/[.!]+$/, "").trim();
   if (!b.legal)
-    return lower.includes("extra") && !lower.includes(b.batter.toLowerCase());
-  return line.includes(b.batter);
+    return [
+      event + ", one extra for the team",
+      event + " - one extra for the team",
+      event + "! one extra for the team",
+      event + ", one extra",
+      event + " for one extra",
+    ].includes(phrase);
+  if (b.wicket)
+    return [
+      name + " is out",
+      name + " out",
+      "out for " + name,
+      "out! " + name,
+    ].includes(phrase);
+  const result =
+    event === "single" || event === "dot ball"
+      ? ["a " + event, event]
+      : [event];
+  return result.some((value) =>
+    [
+      value + " for " + name,
+      name + " scores " + value,
+      name + " gets " + value,
+      name + " hits " + value,
+      value + " to " + name,
+    ].includes(phrase),
+  );
 }
 export async function enrich(b, save) {
   const { batter, result, score: s } = b;
@@ -191,26 +221,33 @@ export async function enrich(b, save) {
     await save({ commentary: line, commentarySource: "ai" });
   if (s.ended) {
     const highlights = [facts(s).score, facts(s).top, facts(s).rate];
+    const outcome =
+      s.target && s.runs >= s.target
+        ? "target reached"
+        : s.wickets === 10
+          ? "all out"
+          : "innings complete";
+    const choices = [
+      s.team + " — " + outcome,
+      outcome === "target reached"
+        ? s.team + " complete the chase"
+        : outcome === "all out"
+          ? s.team + " lose their last wicket"
+          : s.team + " finish their innings",
+      outcome === "target reached"
+        ? "A successful chase for " + s.team
+        : outcome === "all out"
+          ? "All out for " + s.team
+          : "End of the innings for " + s.team,
+    ];
     const title = await model(
-      "Write a short cricket innings summary in one sentence. State the team and supplied outcome, and nothing else. Do not include numbers or invent any details.",
-      cloudflare
-        ? {
-            team: s.team,
-            outcome:
-              s.target && s.runs >= s.target
-                ? "target reached"
-                : s.wickets === 10
-                  ? "all out"
-                  : "innings complete",
-          }
-        : highlights,
+      "Select one cricket headline from choices and copy it exactly. Return the headline alone.",
+      { team: s.team, outcome, choices },
     );
     await save({
       summary: {
-        title:
-          title && title.length < 120 && !/[\d\n]/.test(title)
-            ? title
-            : "Innings complete",
+        title: choices.includes(title) ? title : choices[0],
+        source: choices.includes(title) ? "ai" : "template",
         highlights,
       },
     });

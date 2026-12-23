@@ -38,6 +38,8 @@ test("provider boundary, untrusted outputs and failure handling", async (t) => {
   );
   assert.equal(updates[0].commentary, "Four for Rohan!");
   assert.equal(updates[1].summary.highlights.length, 3);
+  assert.equal(updates[1].summary.source, "template");
+  assert.equal(updates[1].summary.title, "India — innings complete");
   await enrich(ball, (x) => updates.push(x));
   assert.equal(updates.length, 2);
   assert.equal(await moderate("provider outage"), null);
@@ -51,6 +53,9 @@ test("only commentary matching the delivery is accepted", async () => {
     "Rohan hits a six.",
     "Rohan drives for four.",
     "Four for Dev!",
+    "Four for Rohan and Dev!",
+    "Four for Rohan despite an injury.",
+    "Four for Rohan! Australia lead.",
     "Four and six for Rohan!",
   ])
     assert.equal(validLine(text, b), false);

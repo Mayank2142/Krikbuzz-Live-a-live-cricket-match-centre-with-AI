@@ -97,7 +97,8 @@ test(
       (await api(match + "ask", { question: "weather tomorrow?" })).answer,
       /only/,
     );
-    await api(match + "chat", { text: "you idiot" }, 422);
+    await api(match + "chat", { text: "\u200B\u200F\u2060" }, 400);
+    await api(match + "chat", { text: "you i\u200Bdiot" }, 422);
     for (let i = 0; i < 4; i++)
       await api(match + "chat", { text: "great game" });
     await api(match + "chat", { text: "sixth" }, 429);

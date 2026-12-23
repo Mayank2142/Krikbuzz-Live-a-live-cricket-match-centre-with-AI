@@ -18,6 +18,21 @@ export function read(k) {
     )
       return null;
     if (k === "timeline" && !Array.isArray(value?.deliveries)) return null;
+    if (
+      k === "squadStats" &&
+      (!Array.isArray(value?.teams) ||
+        value.teams.length !== 2 ||
+        !value.teams.every(
+          (t) =>
+            Array.isArray(t.players) &&
+            t.players.length === 11 &&
+            t.players.every(
+              (p) =>
+                Number.isFinite(p?.recent?.runs) && typeof p.name === "string",
+            ),
+        ))
+    )
+      return null;
     if (k === "session" && !value?.token) return null;
     if (k === "lastSummary" && !Array.isArray(value?.summary?.highlights))
       return null;

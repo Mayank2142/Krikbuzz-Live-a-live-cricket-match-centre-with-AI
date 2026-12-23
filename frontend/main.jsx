@@ -17,6 +17,8 @@ import {
 import { Innings, useTimeline } from "./Innings.jsx";
 import { situation } from "../shared/stats.js";
 import { Chat } from "./Chat.jsx";
+import { Squads } from "./Squads.jsx";
+import { UsersRound } from "lucide-react";
 import { Preferences, MiniScore } from "./Preferences.jsx";
 import { Admin } from "./Admin.jsx";
 import "./style.css";
@@ -29,8 +31,22 @@ import {
   useCallout,
 } from "./Broadcast.jsx";
 
-const tabs = ["Live feed", "Scorecard", "Fan chat", "Leaderboard", "Insights"];
-const icons = [Radio, ChartNoAxesColumn, MessagesSquare, Trophy, Activity];
+const tabs = [
+  "Live feed",
+  "Scorecard",
+  "Fan chat",
+  "Leaderboard",
+  "Insights",
+  "Squads",
+];
+const icons = [
+  Radio,
+  ChartNoAxesColumn,
+  MessagesSquare,
+  Trophy,
+  Activity,
+  UsersRound,
+];
 import { read, cache, api } from "./client.js";
 function Chip({ b }) {
   return <span className={"chip c" + b.result}>{b.result}</span>;
@@ -584,6 +600,7 @@ function App() {
                   animate={{ y: 0 }}
                   transition={{ duration: 0.18 }}
                 >
+                  {tab === 5 && <Squads b={b} />}
                   {tab === 0 && (
                     <>
                       <h2>Ball by ball</h2>

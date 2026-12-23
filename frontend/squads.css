@@ -1,0 +1,100 @@
+.players {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  padding: 0;
+  gap: 14px;
+}
+.player {
+  --team: #72ccff;
+  background:
+    radial-gradient(ellipse at 90% -10%, #24578a, transparent 70%), #0c253a;
+  border: 1px solid #2b5271;
+  border-radius: 16px;
+  color: white;
+  padding: 16px;
+  box-shadow: 0 10px 14px -13px #09181f;
+}
+.player.Australia {
+  --team: #ffdb70;
+  background:
+    radial-gradient(ellipse at 90% -10%, #526539, transparent 70%), #0d332e;
+  border-color: #405543;
+}
+.playerName {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.playerName svg {
+  width: 48px;
+  height: 48px;
+  color: var(--team);
+  filter: drop-shadow(1px 3px 4px #00182060);
+}
+.playerName strong {
+  display: block;
+  font-size: 19px;
+  letter-spacing: -0.6px;
+}
+.playerName span {
+  display: inline-block;
+  border-radius: 4px;
+  color: var(--team);
+  font-size: 11px;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.numbers {
+  display: flex;
+  justify-content: space-between;
+  color: #cce1e3;
+  font-size: 12px;
+  margin: 14px 0;
+}
+.numbers b {
+  display: block;
+  color: white;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.formBar {
+  border-radius: 4px;
+  background: #ffffff30;
+  overflow: hidden;
+  height: 4px;
+}
+.formBar div {
+  height: 100%;
+  background: var(--team);
+  transform-origin: left;
+}
+@media (max-width: 520px) {
+  nav[aria-label="Match sections"] {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+  }
+  nav[aria-label="Match sections"] button {
+    flex-direction: row;
+    min-height: 42px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  nav[aria-label="Match sections"] svg {
+    width: 15px;
+    height: 15px;
+  }
+  .left section:has(.roster) {
+    max-height: none;
+    overflow: visible;
+  }
+}
+@media (max-width: 365px) {
+  nav[aria-label="Match sections"] button {
+    flex-direction: column;
+    gap: 1px;
+    padding: 6px 0;
+  }
+}

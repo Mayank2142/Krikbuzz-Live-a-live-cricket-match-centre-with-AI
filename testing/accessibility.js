@@ -27,6 +27,7 @@ try {
       "Insights",
       "Fan chat",
       "Leaderboard",
+      "Squads",
     ]) {
       await p.getByRole("button", { name: tab, exact: true }).click();
       if (tab === "Insights") await p.locator(".bars button").first().waitFor();

@@ -6,6 +6,7 @@ import {
   deliveriesThrough,
   check,
 } from "../database/db.js";
+import { squads } from "./squads.js";
 import { analyse, situation } from "../shared/stats.js";
 export async function results(before = Number.MAX_SAFE_INTEGER) {
   return resultsStore
@@ -25,6 +26,7 @@ export async function results(before = Number.MAX_SAFE_INTEGER) {
     .toArray();
 }
 export function statsRoutes(api) {
+  api.get("/squads", async (req, res) => res.json(await squads()));
   api.get("/results", async (req, res) => {
     const before = Number(req.query.before ?? Number.MAX_SAFE_INTEGER);
     check(Number.isSafeInteger(before) && before > 0, 400, "Invalid innings");

@@ -94,6 +94,20 @@ test("concurrent predictions lock on a wide and settle exactly once with extras"
   await init();
   assert.equal((await resultsStore.findOne({ _id: win.seq })).score.runs, 2);
   assert.equal(win.score.legalBalls, 0);
+  const { squads } = await import("../backend/squads.js");
+  const prior = await squads();
+  assert.equal(prior.teams[1].players.length, 11);
+  assert.equal(prior.teams[1].players[0].innings, 0);
+  const finished = play(start(3), win.seq + 1, 6);
+  finished.score.ended = true;
+  await balls.insertOne(finished);
+  const careers = await squads();
+  assert.equal(careers.teams[0].players[0].recent.runs, 6);
+  assert.equal(careers.teams[0].players[0].high, 6);
+  assert.equal(
+    careers.teams[0].players.filter((x) => x.role === "Bowler").length,
+    5,
+  );
   assert.equal(
     await bets.countDocuments({
       innings: 2,

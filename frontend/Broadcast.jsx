@@ -73,7 +73,7 @@ export function ScoreDigits({ s }) {
   return (
     <motion.span
       key={s.runs + "/" + s.wickets}
-      initial={reduce ? false : { y: 4, opacity: 0.78 }}
+      initial={reduce ? false : { y: 4 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.2 }}
     >
@@ -93,7 +93,8 @@ export function Tabs({ tabs, icons, active, choose }) {
             {i === active && (
               <motion.span
                 className="activePill"
-                layoutId="activeSection"
+                initial={reduce ? false : { scaleX: 0.65 }}
+                animate={{ scaleX: 1 }}
                 transition={{ duration: reduce ? 0 : 0.19 }}
               />
             )}

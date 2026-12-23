@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
+import { Atlas } from "./Atlas.jsx";
+import { motion, useReducedMotion } from "framer-motion";
 import { analyse, compact, oversText, situation } from "../shared/stats.js";
 
 function extend(current, feed) {
@@ -61,8 +63,12 @@ export function useTimeline(feed, status, api, read) {
       localStorage.setItem("history", JSON.stringify(history));
     } catch {}
   }, [data, history]);
+  const current = extend(data, feed);
   return {
-    live: data && b && data.innings === n && data.seq === b.seq ? data : null,
+    live:
+      current && b && current.innings === n && current.seq === b.seq
+        ? current
+        : null,
     history,
   };
 }
@@ -247,7 +253,7 @@ function Pace({ api, s, a }) {
     </div>
   );
 }
-function Momentum({ a, s, api }) {
+function Momentum({ a, s, api, deliveries }) {
   const [pick, set] = useState(null);
   const max = Math.max(6, ...a.overs.map((o) => o.runs));
   const selected = a.overs.find((x) => x.number === pick) || a.overs.at(-1);
@@ -275,6 +281,7 @@ function Momentum({ a, s, api }) {
           </div>
         ))}
       </div>
+      <Atlas deliveries={deliveries} batters={s.batters} />
       <h3>Runs per over</h3>
       <p className="legend">
         Select a bar to inspect an over. <span>●</span> Wicket
@@ -362,6 +369,7 @@ export function Innings({ api, timeline, b, insights }) {
     [past, load] = useState(null),
     [error, setError] = useState(""),
     [attempt, retry] = useState(0);
+  const reduce = useReducedMotion();
   const latest = timeline.history.filter((x) => x.innings < b.innings);
   const selected = latest.some((x) => x.innings === id) ? id : 0;
   useEffect(() => {
@@ -387,7 +395,12 @@ export function Innings({ api, timeline, b, insights }) {
   const s = selected ? data?.score : b.score;
   const a = data ? analyse(data.deliveries) : null;
   return (
-    <div className="innings">
+    <motion.div
+      className="innings"
+      initial={reduce ? false : { y: 5 }}
+      animate={{ y: 0 }}
+      transition={{ duration: 0.22 }}
+    >
       <h2>{insights ? "Match insights" : "Scorecard"}</h2>
       <select
         aria-label="Choose innings"
@@ -429,10 +442,18 @@ export function Innings({ api, timeline, b, insights }) {
       )}
       {s &&
         (insights ? (
-          a && <Momentum api={api} key={s.innings} a={a} s={s} />
+          a && (
+            <Momentum
+              deliveries={data.deliveries}
+              api={api}
+              key={s.innings}
+              a={a}
+              s={s}
+            />
+          )
         ) : (
           <Batting s={s} a={a} />
         ))}
-    </div>
+    </motion.div>
   );
 }

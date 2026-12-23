@@ -183,10 +183,6 @@ nav .activePill {
   background: #00654e;
   border-radius: 10px;
 }
-nav button[aria-pressed="true"],
-[data-theme="dark"] nav button[aria-pressed="true"] {
-  background: transparent;
-}
 [data-theme="dark"] nav .activePill {
   background: #baf882;
 }

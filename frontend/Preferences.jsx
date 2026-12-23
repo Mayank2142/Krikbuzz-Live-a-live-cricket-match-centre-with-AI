@@ -1,3 +1,4 @@
+import { ScoreDigits } from "./Broadcast.jsx";
 import React, { useState, useEffect } from "react";
 import { api, read, cache } from "./client.js";
 export function Preferences({ user, logout, action, b, unsubscribe }) {
@@ -100,7 +101,7 @@ export function MiniScore({ s, status }) {
   }, []);
   return show ? (
     <button className="mini" onClick={() => window.scrollTo(0, 0)}>
-      {s.team} {s.runs}/{s.wickets} · {s.overs} ov · {status} ↑
+      {s.team} <ScoreDigits s={s} /> · {s.overs} ov · {status} ↑
     </button>
   ) : null;
 }

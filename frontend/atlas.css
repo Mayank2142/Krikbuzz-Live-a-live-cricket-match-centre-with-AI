@@ -1,0 +1,138 @@
+.atlas {
+  background: linear-gradient(160deg, #102e39, #071821);
+  color: white;
+  margin: 18px 0;
+  padding: 16px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.atlas .atlasTop,
+.atlas .orbit,
+.atlas .switches,
+.atlas .colorKey {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: space-between;
+}
+.atlas .atlasTop h3 {
+  margin: 0;
+  color: white;
+}
+.atlas .atlasTop select {
+  font-size: 13px;
+  padding: 6px 8px;
+  color: #f0fcfb;
+  background: #183844;
+  border: 1px solid #578188;
+  width: auto;
+}
+.atlas .field {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: clamp(248px, 37vw, 370px);
+  cursor: grab;
+  touch-action: pan-y;
+  background: radial-gradient(ellipse, #1a5362, transparent 71%);
+}
+.field:active {
+  cursor: grabbing;
+}
+.field canvas,
+.field .scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.atlas .sweep {
+  position: absolute;
+  inset: 0;
+  transform: translateX(-105%);
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    #86ffc54a 49%,
+    #e5ffd392 50%,
+    transparent 51%
+  );
+  pointer-events: none;
+}
+.atlas .switches {
+  justify-content: start;
+  margin: 12px 0 0;
+}
+.atlas .switches button,
+.atlas .orbit button {
+  color: #deebe8;
+  font-size: 13px;
+  padding: 7px 12px;
+  background: #28444d;
+  border: 1px solid transparent;
+}
+.atlas button[aria-pressed="true"] {
+  background: #c2ff75;
+  color: #102a28;
+}
+.atlas button:hover {
+  border-color: #ccffcf;
+}
+.atlas .orbit {
+  justify-content: center;
+}
+.atlas .orbit label {
+  display: flex;
+  gap: 6px;
+  font-size: 12px;
+  align-items: center;
+  color: #d9f4ed;
+}
+.atlas .orbit input {
+  width: 90px;
+  padding: 0;
+  accent-color: #baff8c;
+}
+.atlas .colorKey {
+  justify-content: start;
+  gap: 10px;
+  color: white;
+  font-size: 12px;
+  margin: 15px 0;
+}
+.colorKey span:before {
+  content: "";
+  display: inline-block;
+  margin-right: 5px;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background: var(--marker);
+}
+.atlas output {
+  font-size: 14px;
+  font-weight: 650;
+}
+.atlas p {
+  font-size: 13px;
+  color: #c5e0e4;
+  margin: 4px 0 0;
+}
+@media (max-width: 600px) {
+  .atlas {
+    padding: 12px;
+    margin-inline: -10px;
+  }
+  .atlas .switches button,
+  .atlas .orbit button {
+    padding: 7px;
+    font-size: 12px;
+  }
+  .atlas .orbit input {
+    width: 60px;
+  }
+  .atlas .colorKey {
+    gap: 7px;
+  }
+}

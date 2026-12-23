@@ -580,8 +580,8 @@ function App() {
                 <Tabs tabs={tabs} icons={icons} active={tab} choose={T} />
                 <motion.section
                   key={tab === 4 || tab === 1 ? "innings" : tab}
-                  initial={reduce ? false : { opacity: 0.9, y: 5 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={reduce ? false : { y: 5 }}
+                  animate={{ y: 0 }}
                   transition={{ duration: 0.18 }}
                 >
                   {tab === 0 && (

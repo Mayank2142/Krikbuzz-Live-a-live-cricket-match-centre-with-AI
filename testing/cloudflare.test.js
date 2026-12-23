@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { start, play, facts } from "./game.js";
+import { start, play, facts } from "../backend/game.js";
 process.env.CF_ACCOUNT_ID = "a".repeat(32);
 process.env.CF_API_TOKEN = "fixture-token";
 process.env.AI_URL = "https://fixture.invalid";
-const { provider, moderate, answer, enrich } = await import("./ai.js");
+const { provider, moderate, answer, enrich } = await import("../backend/ai.js");
 test("Cloudflare credentials stay on the account endpoint and answers use current data", async (t) => {
   assert.equal(provider, "Cloudflare Workers AI");
   const requests = [];
@@ -34,7 +34,7 @@ test("Cloudflare credentials stay on the account endpoint and answers use curren
 });
 test("incomplete credentials never fall through to another provider", async () => {
   delete process.env.CF_API_TOKEN;
-  await assert.rejects(import("./ai.js?incomplete"), /Set both/);
+  await assert.rejects(import("../backend/ai.js?incomplete"), /Set both/);
   process.env.CF_API_TOKEN = "fixture-token";
 });
 test("identical balls coalesce, but answers refresh from current scores", async (t) => {
@@ -58,7 +58,7 @@ test("identical balls coalesce, but answers refresh from current scores", async 
   assert.equal(calls.length, 2);
 });
 test("daily question cap preserves moderation capacity", async (t) => {
-  const fresh = await import("./ai.js?budget");
+  const fresh = await import("../backend/ai.js?budget");
   let calls = 0;
   t.mock.method(globalThis, "fetch", async () => {
     calls++;
@@ -71,7 +71,7 @@ test("daily question cap preserves moderation capacity", async (t) => {
   assert.equal(await fresh.moderate("Well played"), true);
 });
 test("quota response stops repeated calls and keeps match facts available", async (t) => {
-  const fresh = await import("./ai.js?cooldown");
+  const fresh = await import("../backend/ai.js?cooldown");
   let calls = 0;
   t.mock.method(globalThis, "fetch", async () => {
     calls++;
@@ -85,7 +85,7 @@ test("quota response stops repeated calls and keeps match facts available", asyn
   assert.equal(calls, 1);
 });
 test("cached headlines never replace the three innings facts", async (t) => {
-  const fresh = await import("./ai.js?highlights");
+  const fresh = await import("../backend/ai.js?highlights");
   t.mock.method(globalThis, "fetch", async () =>
     Response.json({ choices: [{ message: { content: "Innings complete!" } }] }),
   );

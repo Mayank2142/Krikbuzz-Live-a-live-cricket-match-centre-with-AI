@@ -8,7 +8,7 @@ const servers = [],
   sockets = [];
 let mongo;
 async function boot() {
-  const child = spawn(process.execPath, ["server.js"], {
+  const child = spawn(process.execPath, ["backend/server.js"], {
     env: {
       ...process.env,
       PORT: "0",

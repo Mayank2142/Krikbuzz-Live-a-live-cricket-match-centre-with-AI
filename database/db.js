@@ -1,5 +1,5 @@
 import { MongoClient } from "mongodb";
-import { play, start, next, points, buckets } from "./game.js";
+import { play, start, next, points, buckets } from "../backend/game.js";
 export const client = new MongoClient(
   process.env.MONGO_URI || "mongodb://127.0.0.1:27017/krikbuzz?replicaSet=rs0",
   { serverSelectionTimeoutMS: 5000 },

@@ -1,6 +1,6 @@
 import * as webpush from "web-push";
 import { createHash } from "node:crypto";
-import { client, check } from "./db.js";
+import { client, check } from "../database/db.js";
 const store = client.db().collection("push");
 const {
   VAPID_PUBLIC_KEY: publicKey,

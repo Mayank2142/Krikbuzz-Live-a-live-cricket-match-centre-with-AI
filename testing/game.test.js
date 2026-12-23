@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { play, start, next, points } from "./game.js";
+import { play, start, next, points } from "../backend/game.js";
 test("extras, free hits, strike and locking", () => {
   let s = start();
   for (let i = 1; i <= 6; i++) s = play(s, i, 1).score;

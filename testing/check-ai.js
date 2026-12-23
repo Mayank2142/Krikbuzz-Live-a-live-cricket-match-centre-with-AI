@@ -1,5 +1,5 @@
-import { answer, moderate, enrich, provider } from "./ai.js";
-import { play, start, facts } from "./game.js";
+import { answer, moderate, enrich, provider } from "../backend/ai.js";
+import { play, start, facts } from "../backend/game.js";
 import assert from "node:assert/strict";
 if (provider === "local")
   throw Error(

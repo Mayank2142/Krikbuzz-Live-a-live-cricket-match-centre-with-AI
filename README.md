@@ -44,6 +44,17 @@ The integration test launches a fresh MongoDB replica set and Node server, check
 Offline mode retains a cached shell and scorecard after an online visit. Voice input depends on browser speech recognition. Bell notifications require permission and HTTPS or localhost. With VAPID credentials configured, signed-in fans can subscribe to background Web Push. Without them the bell uses page notifications.
 
 Before launch validate the live AI provider, failover, public latency and device permissions. See [deployment and scaling checks](DEPLOY.md). Ball history grows continuously. Size storage and monitor replay costs. Redis events for chat and commentary are transient. Reload history after a broker interruption. The simulator runs in the API process and needs an always-on host.
-With the demo running and Edge installed, run node smoke.js for live and offline browser checks at 390 and 1280 pixels. Override BASE_URL and BROWSER_CHANNEL for other environments.
+With the demo running and Edge installed, run node testing/smoke.js for live and offline browser checks at 390 and 1280 pixels. Override BASE_URL and BROWSER_CHANNEL for other environments.
 
 
+
+## Project layout
+
+| Directory | Contents |
+| --- | --- |
+| [frontend](frontend/) | React entry point, CSS, HTML and public PWA assets |
+| [backend](backend/) | HTTP API, WebSocket hub, simulator, AI and push notifications |
+| [database](database/) | MongoDB connection, indexes, transactions and local replica set launcher |
+| [testing](testing/) | Unit and contract tests, live AI checks, browser tests and load probes |
+
+Run npm commands from the repository root. The local database stays in the ignored .data directory. Vite writes the browser build to dist for Express and Docker.

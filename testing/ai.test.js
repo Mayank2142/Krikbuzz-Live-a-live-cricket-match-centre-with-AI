@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { start, play, facts } from "./game.js";
+import { start, play, facts } from "../backend/game.js";
 test("provider boundary, untrusted outputs and failure handling", async (t) => {
   delete process.env.CF_ACCOUNT_ID;
   delete process.env.CF_API_TOKEN;
   process.env.AI_KEY = "fixture";
   process.env.AI_URL = "https://fixture.invalid/v1/chat/completions";
-  const { enrich, answer, moderate } = await import("./ai.js");
+  const { enrich, answer, moderate } = await import("../backend/ai.js");
   const replies = [
     "top",
     "999 runs",
@@ -44,7 +44,7 @@ test("provider boundary, untrusted outputs and failure handling", async (t) => {
   assert.equal(replies.length, 0);
 });
 test("only commentary matching the delivery is accepted", async () => {
-  const { validLine } = await import("./ai.js");
+  const { validLine } = await import("../backend/ai.js");
   const b = play(start(), 1, 4);
   for (const text of [
     "Rohan scores runs.",
@@ -60,7 +60,7 @@ test("only commentary matching the delivery is accepted", async () => {
   assert.ok(validLine("No-ball, one extra for the team.", nb));
 });
 test("local Hindi and Hinglish questions always use the current innings", async () => {
-  const { answer } = await import("./ai.js?language");
+  const { answer } = await import("../backend/ai.js?language");
   const score = play(start(), 1, 6).score;
   for (const q of ["Abhi kitne run hue?", "स्कोर क्या है?"])
     assert.equal(await answer(q, score), facts(score).score);
@@ -68,7 +68,7 @@ test("local Hindi and Hinglish questions always use the current innings", async 
     assert.equal(await answer(q, score), facts(score).top);
 });
 test("unsupported instructions and historical questions are refused before inference", async (t) => {
-  const { answer } = await import("./ai.js?scope");
+  const { answer } = await import("../backend/ai.js?scope");
   const mock = t.mock.method(globalThis, "fetch", () => {
     throw Error("unexpected model call");
   });

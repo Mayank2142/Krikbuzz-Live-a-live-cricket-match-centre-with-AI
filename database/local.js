@@ -8,4 +8,4 @@ const mongo = await MongoMemoryReplSet.create({
   binary: { version: "7.0.24" },
 });
 process.env.MONGO_URI = mongo.getUri("krikbuzz");
-await import("./server.js");
+await import("../backend/server.js");

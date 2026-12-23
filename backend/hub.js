@@ -1,6 +1,6 @@
 import { WebSocketServer } from "ws";
 import { createClient } from "redis";
-import { balls, matches, demo } from "./db.js";
+import { balls, matches, demo } from "../database/db.js";
 import { randomUUID } from "node:crypto";
 const instance = randomUUID();
 export function hub(server) {

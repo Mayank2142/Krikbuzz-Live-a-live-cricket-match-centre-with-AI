@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validSubscription } from "./push.js";
+import { validSubscription } from "../backend/push.js";
 test("only supported browser push origins with complete keys", () => {
   const keys = {
     auth: Buffer.alloc(16).toString("base64url"),

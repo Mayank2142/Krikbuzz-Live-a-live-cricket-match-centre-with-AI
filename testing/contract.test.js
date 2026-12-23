@@ -13,7 +13,7 @@ test(
     const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
     const uri = mongo.getUri("contract"),
       db = new MongoClient(uri);
-    const server = spawn(process.execPath, ["server.js"], {
+    const server = spawn(process.execPath, ["backend/server.js"], {
       env: {
         ...process.env,
         MONGO_URI: uri,

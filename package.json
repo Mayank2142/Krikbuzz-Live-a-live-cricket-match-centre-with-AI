@@ -2,14 +2,14 @@
   "name": "cricket",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "backend/server.js",
   "scripts": {
     "test": "node --test",
-    "start": "node --env-file-if-exists=.env server.js",
-    "build": "vite build",
-    "demo": "node --env-file-if-exists=.env local.js",
-    "check:ai": "node --env-file-if-exists=.env check-ai.js",
-    "check:feed": "node live-feed.js"
+    "start": "node --env-file-if-exists=.env backend/server.js",
+    "build": "vite build frontend --outDir ../dist --emptyOutDir",
+    "demo": "node --env-file-if-exists=.env database/local.js",
+    "check:ai": "node --env-file-if-exists=.env testing/check-ai.js",
+    "check:feed": "node testing/live-feed.js"
   },
   "keywords": [],
   "author": "",

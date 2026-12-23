@@ -17,7 +17,7 @@ import {
   board,
   chat,
   reserve,
-} from "./db.js";
+} from "../database/db.js";
 import { hub } from "./hub.js";
 import { moderate, enrich, answer } from "./ai.js";
 import { pushRoutes, notify } from "./push.js";

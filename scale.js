@@ -1,0 +1,105 @@
+import { MongoMemoryReplSet } from "mongodb-memory-server";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { setTimeout as sleep } from "node:timers/promises";
+import WebSocket from "ws";
+import assert from "node:assert/strict";
+const servers = [],
+  sockets = [];
+let mongo;
+async function boot() {
+  const child = spawn(process.execPath, ["server.js"], {
+    env: {
+      ...process.env,
+      PORT: "0",
+      AI_KEY: "",
+      REDIS_URL: "redis://127.0.0.1:16379",
+      MONGO_URI: mongo.getUri("scale"),
+    },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  servers.push(child);
+  const [log] = await once(child.stdout, "data", {
+    signal: AbortSignal.timeout(15000),
+  });
+  return "http://127.0.0.1:" + String(log).trim().split(" ").pop();
+}
+async function request(url, path, body, token) {
+  const r = await fetch(url + "/api/" + path, {
+    method: body ? "POST" : "GET",
+    body: JSON.stringify(body),
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + token,
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+  assert.ok(r.ok, String(r.status));
+  return r.json();
+}
+try {
+  let urls = [process.env.BASE_URL];
+  if (!urls[0]) {
+    mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+    urls = [await boot(), await boot()];
+    await sleep(750);
+  }
+  const [{ seq }] = await request(urls[0], "matches");
+  await Promise.all(
+    Array.from({ length: 50 }, async (_, i) => {
+      const ws = new WebSocket(
+        urls[i % urls.length].replace(/^http/, "ws") +
+          "/ws?matchId=demo&since=" +
+          seq,
+      );
+      sockets.push(ws);
+      ws.balls = [];
+      ws.on("message", (raw) => {
+        const m = JSON.parse(raw);
+        if (m.type === "ball")
+          ws.balls.push({ seq: m.seq, time: m.time, received: Date.now() });
+        if (m.type === "chat") ws.chat = m.text;
+      });
+      await once(ws, "open", { signal: AbortSignal.timeout(10000) });
+    }),
+  );
+  if (mongo) {
+    const { token } = await request(urls[0], "auth/signup", {
+      name: "Scale",
+      email: "scale@example.org",
+      password: "TestAccount42",
+    });
+    await request(
+      urls[0],
+      "matches/demo/chat",
+      { text: "Across replicas" },
+      token,
+    );
+  }
+  for (let i = 0; i < 160 && sockets.some((w) => w.balls.length < 5); i++)
+    await sleep(100);
+  for (const ws of sockets) {
+    if (mongo) assert.equal(ws.chat, "Across replicas");
+    assert.deepEqual(
+      ws.balls.slice(0, 5).map((b) => b.seq),
+      [1, 2, 3, 4, 5].map((i) => seq + i),
+    );
+  }
+  const live = sockets.flatMap((w) => w.balls.slice(1, 5));
+  const delays = live.map((b) => b.received - b.time);
+  console.log({
+    clients: sockets.length,
+    instances: urls.length,
+    measured: delays.length,
+    maxMs: Math.max(...delays),
+    minMs: Math.min(...delays),
+  });
+  assert.ok(
+    Math.max(...delays) < 1000 && Math.min(...delays) >= 0,
+    "Check clock sync and delivery latency",
+  );
+} finally {
+  sockets.forEach((w) => w.terminate());
+  servers.forEach((s) => s.kill());
+  await mongo?.stop();
+}

@@ -85,7 +85,7 @@ Connect with `/ws?matchId=demo&since=0`. On a ball, advance the stored cursor on
 | G2 | Live provider and automated checks cover headline selection, fallback and three computed highlights. |
 | Bonus | Offline scorecard reloads were exercised in a browser. Speech recognition and closed-tab push were simulated. Actual device permissions, push transport and microphone recognition still need device verification. |
 
-These results cover short test runs. No public host or always-on availability was evaluated. Model quota exhaustion uses validated prior commentary for matching facts, then the immediate AI-generated template for a cache miss. The chat API returns 503 when configured moderation cannot decide.
+These results cover short test runs. See the [public deployment checks](../DEPLOY.md#public-deployment-and-evaluation) for the separate hosted measurements. Model quota exhaustion uses validated prior commentary for matching facts, then the immediate AI-generated template for a cache miss. The chat API returns 503 when configured moderation cannot decide.
 
 ## Local evidence
 
@@ -106,7 +106,7 @@ For the local Redis test start a disposable Redis 7 service bound to 127.0.0.1 p
 | 100 | 400 | 19 ms | 40 ms | 41 ms | 41 ms |
 | 250 | 1000 | 51 ms | 196 ms | 200 ms | 201 ms |
 
-Timing depends on local contention. These are short local runs. Public latency, real device microphone input and real background push receipt remain unverified.
+Timing depends on local contention. These are short local runs. Physical microphone input and real background push receipt remain unverified.
 
 ## Troubleshooting
 

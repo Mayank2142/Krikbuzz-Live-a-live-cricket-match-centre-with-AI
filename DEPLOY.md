@@ -1,8 +1,28 @@
 # Deployment and verification
 
-## Provisioning
+## Public deployment and evaluation
 
-The [Render blueprint](render.yaml) prepares one free Docker web service and one free private Render Key Value service in Singapore. It leaves AI credentials unset and disables automatic code deployments. No services have been provisioned by this change. Review any charges before applying and stop if a paid plan is required. See [Render free limits](https://render.com/docs/free).
+[Open the live match](https://krikbuzz-live-t0rm.onrender.com). The deployed application revision is `02b06a5`. Subsequent test and documentation commits do not change the running application. The existing Singapore web and Key Value services use free plans. The active Atlas free cluster uses a dedicated user scoped to the application database and cluster. Its access list includes the two shared Render egress ranges. The application needs the private environment values on Render. Never put them in repository files.
+
+| Area | Observed on the public service |
+| --- | --- |
+| Readiness | Frontend assets, manifest, worker, health, ready, matches, history, leaderboard and chat returned 200. Redis reported connected. |
+| M1 | Synthetic fan signup, login, blocked admin simulation, session revocation and unauthorized access checks passed. Successful admin simulation is covered in the isolated contract suite. |
+| M2 | Innings 1 finished at 263/9 with 146 deliveries and 120 legal balls. Cumulative runs, wickets, overs, run rate and the three-second interval check passed throughout that innings. |
+| M3 | 50 WebSockets, 200 live timings after initial delivery. Median 80 ms, p95 121 ms, p99 135 ms, maximum 136 ms. A separate reconnect replayed three missed balls followed by two live balls with a maximum interval of 2,445 ms. |
+| M4 | A synthetic pick rejected a duplicate and settled against six legal deliveries. The points matched the public leaderboard. The synthetic fan and result remain in the database. |
+| M5 | Public chat history, unauthenticated denial and HTTP 422 for blocked text passed. Successful message delivery and the rolling limit were tested on isolated instances. |
+| M6 and G2 | All 146 deliveries had one commentary line, 49 generated and 97 reused from validated AI output. The AI headline had three highlights. Top scorer matched the stored sequence and a prediction question was refused. A separate 50-client check verified commentary persistence and mobile rendering. |
+| M7 and bonus | Six views across eight widths, accessibility scans, 3D and fallback rendering, and offline reload at 320, 390 and 1280 pixels passed. English and Hindi speech and closed-tab notifications used simulated browser events. |
+| G1 | Public deployment uses one instance. Two-instance Redis fan-out, cross-server rate limiting and reconnect replay are verified separately by the scale test in CI. |
+
+For repeat checks set `BASE_URL` to the link above without a trailing slash. Run `node testing/deployed.js`, `npm run test:scale`, `npm run test:realtime`, `node testing/innings-audit.js`, `npm run verify:demo`, `npm run test:accessibility` and `npm run test:visuals`. The innings audit needs a completed summary. The authenticated test below creates persistent test data.
+
+These measurements cover a warm instance and a small sample. Sleep, cold starts, network distance, device permissions and database growth can affect future results. Monitor the free Atlas storage limit as the delivery history grows.
+
+## Provisioning a separate environment
+
+The [Render blueprint](render.yaml) prepares one free Docker web service and one free private Render Key Value service in Singapore. It leaves AI credentials unset and disables automatic code deployments. The existing deployment was provisioned manually. Do not reapply this blueprint to the same workspace. Review any charges before applying and stop if a paid plan is required. See [Render free limits](https://render.com/docs/free).
 
 1. Choose a free Atlas M0 cluster if available. Create a separate database user with readWrite only on krikbuzz. Restrict ingress to your hosting egress IPs or private network. Set MONGO_URI including /krikbuzz before the query string. The blueprint injects REDIS_URL over the private network. Only one free Key Value instance is allowed per workspace. If occupied, stop and review the existing setup. Do not share its Pub/Sub channel with other environments.
 2. Follow [Cloudflare Workers AI setup](AI.md) to enable the free integration with CF_ACCOUNT_ID and CF_API_TOKEN as secret environment variables. Leave AI credentials unset to keep local fallbacks.
@@ -31,7 +51,7 @@ Use npm run demo for local browser tests. The container requires an externally a
 
 ## Live feed and notification checks
 
-With the demo running and Cloudflare configured, run npm run check:feed. It opens 50 WebSockets and a mobile Edge window. It verifies ordered deliveries, measures live ball latency after the first message, and compares a commentary update against HTTP replay and the rendered feed. Use BASE_URL to target a future deployed service and synchronize clocks before measuring remote latency.
+With the demo running and Cloudflare configured, run npm run check:feed. It opens 50 WebSockets and a mobile Edge window. It verifies ordered deliveries, measures live ball latency after the first message, and compares a commentary update against HTTP replay and the rendered feed. Use BASE_URL to target the deployed service and synchronize clocks before measuring remote latency.
 
 Run node testing/smoke-push.js to close the test tab and exercise the installed service worker with a synthetic wicket. It intercepts the notification and click actions inside an isolated Edge context. This tests the service worker logic only. Verify actual background delivery separately on an opted-in device.
 

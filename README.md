@@ -1,5 +1,9 @@
 # Krikbuzz Live
 
+[Watch the live demo](https://krikbuzz-live-t0rm.onrender.com) · [Public test results](DEPLOY.md#public-deployment-and-evaluation)
+
+The free service may need time to wake after inactivity.
+
 A simulated India–Australia T20 match centre built with React, Node.js, Express, WebSockets and MongoDB. See [the phased architecture and release plan](PLAN.md).
 
 [Engineering guide and API reference](docs/ENGINEERING.md) · [Postman collection](docs/Krikbuzz.postman_collection.json) · [Mobile insights](docs/insights.png)
@@ -72,7 +76,7 @@ The integration test launches a fresh MongoDB replica set and Node server, check
 
 Offline mode retains a cached shell and scorecard after an online visit. Voice input depends on browser speech recognition. Bell notifications require permission and HTTPS or localhost. With VAPID credentials configured, signed-in fans can subscribe to background Web Push. Without them the bell uses page notifications.
 
-Before launch validate the live AI provider, failover, public latency and device permissions. See [deployment and scaling checks](DEPLOY.md). Ball history grows continuously. Size storage and monitor replay costs. Redis events for chat and commentary are transient. Reload history after a broker interruption. The simulator runs in the API process and needs an always-on host.
+Before a larger rollout, validate failover, sustained public latency and physical device permissions. See [deployment and scaling checks](DEPLOY.md). Ball history grows continuously. Size storage and monitor replay costs. Redis events for chat and commentary are transient. Reload history after a broker interruption. The simulator runs in the API process and needs an always-on host.
 With the demo running and Edge installed, run node testing/smoke.js for live and offline browser checks at 320, 390 and 1280 pixels. Override BASE_URL and BROWSER_CHANNEL for other environments.
 
 

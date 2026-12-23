@@ -360,7 +360,8 @@ function Momentum({ a, s, api }) {
 export function Innings({ api, timeline, b, insights }) {
   const [id, select] = useState(0),
     [past, load] = useState(null),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [attempt, retry] = useState(0);
   const latest = timeline.history.filter((x) => x.innings < b.innings);
   const selected = latest.some((x) => x.innings === id) ? id : 0;
   useEffect(() => {
@@ -377,7 +378,7 @@ export function Innings({ api, timeline, b, insights }) {
     return () => {
       active = false;
     };
-  }, [selected]);
+  }, [selected, attempt]);
   const data = selected
     ? past?.innings === selected
       ? past
@@ -409,7 +410,12 @@ export function Innings({ api, timeline, b, insights }) {
           ))}
         </details>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert">
+          {error}{" "}
+          <button onClick={() => retry((i) => i + 1)}>Retry innings</button>
+        </p>
+      )}
       {s && (
         <>
           <h3>

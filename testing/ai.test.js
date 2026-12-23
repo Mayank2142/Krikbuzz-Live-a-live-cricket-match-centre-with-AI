@@ -95,3 +95,20 @@ test("each simulated outcome has a grounded AI-generated line before any network
       assert.ok(validLine(b.commentary, b), b.commentary);
     }
 });
+
+test("multilingual and disguised abuse stops before provider calls", async (t) => {
+  const { moderate } = await import("../backend/ai.js?obfuscation");
+  const calls = t.mock.method(globalThis, "fetch", async () => {
+    throw Error("provider should be skipped");
+  });
+  for (const sample of [
+    "i.d.i.o.t",
+    "i\u200bdiot",
+    "chutiiiya",
+    "मादरचोद",
+    "बहनचोद",
+    "ｉｄｉｏｔ",
+  ])
+    assert.equal(await moderate(sample), false, sample);
+  assert.equal(calls.mock.calls.length, 0);
+});

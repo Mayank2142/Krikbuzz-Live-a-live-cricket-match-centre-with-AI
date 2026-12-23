@@ -110,7 +110,7 @@ export async function moderate(text) {
   if (
     /(चूतिया|मादरचोद|बहनचोद|भोसड़ी|हरामी)/u.test(clean) ||
     /\b(?:chutiya|madarchod|behenchod|bhenchod|idiot|fuck|kill yourself)\b/.test(
-      clean.replace(/[.\-_*]+/g, ""),
+      clean.replace(/[.\-_*]+/g, "").replace(/([a-z])\1{2,}/g, "$1"),
     )
   )
     return false;

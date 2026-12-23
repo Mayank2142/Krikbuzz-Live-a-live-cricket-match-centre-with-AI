@@ -488,6 +488,11 @@ function App() {
         {!s ? (
           <section className="skeleton" role="status">
             {status} · Waiting for a delivery…
+            {status.includes("retry") && (
+              <button onClick={() => window.location.reload()}>
+                Try again
+              </button>
+            )}
           </section>
         ) : (
           <>

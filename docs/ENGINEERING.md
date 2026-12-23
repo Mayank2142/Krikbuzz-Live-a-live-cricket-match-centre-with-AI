@@ -70,14 +70,31 @@ All match paths below follow `/api/matches/demo`. The standard endpoints and bea
 
 Connect with `/ws?matchId=demo&since=0`. On a ball, advance the stored cursor only after applying a contiguous sequence. Reconnect on a gap. Use update messages to patch commentary or summary at that sequence. Chat messages deduplicate by _id. A removed event hides the matching message. Leaderboard snapshots include version, gameBoard and leaderboard. A resync event requests a reconnect and refresh of chat and standings. Redis carries transient updates. The hub polls persistent deliveries for missed balls.
 
+## Original checklist audit
+
+| Requirement | Evidence and scope |
+| --- | --- |
+| M1 | Contract tests cover signup, login, session revocation, rejected fan simulation and authorized admin simulation. |
+| M2 | Game and statistics tests check legal balls, extras, free hits, strike, totals, run rates and a complete 20-over innings followed by a chase and restart. |
+| M3 | Local replay recovered three missed balls followed by two live balls. The largest delivery interval in this sample was 2,314 ms. The two-server measurements below track fan-out latency separately. |
+| M4 | MongoDB tests race five identical picks, lock on a first-ball wide, verify 10/3/0 settlement and void incomplete overs. Contract tests compare personal totals with standings. |
+| M5 | API tests reject abuse with 422. The Redis test checks five messages at every socket, then 429 on a sixth request across servers. MongoDB enforces the shared rate limit. |
+| M6 | Live Cloudflare checks exercise nine outcomes, moderation, refusal and a grounded answer. Worker tests reject mismatched cached text and prioritize fresh balls over pending jobs. A separate local feed check confirmed a saved update in the mobile UI and across 50 sockets. |
+| M7 | Browser checks cover mobile keyboard use, accessibility scans, network interruption, unavailable browser storage, reduced motion and WebGL fallback. |
+| G1 | Two Node servers share a temporary MongoDB replica set and Redis 7. A cursor from one server replays on the other and continues with live deliveries. |
+| G2 | Live provider and automated checks cover headline selection, fallback and three computed highlights. |
+| Bonus | Offline scorecard reloads were exercised in a browser. Speech recognition and closed-tab push were simulated. Actual device permissions, push transport and microphone recognition still need device verification. |
+
+These results cover short test runs. No public host or always-on availability was evaluated. Model quota exhaustion uses validated prior commentary for matching facts, then the immediate AI-generated template for a cache miss. The chat API returns 503 when configured moderation cannot decide.
+
 ## Local evidence
 
 | Check | Result |
 | --- | --- |
-| Full isolated test run | 28 passed, including the 50-client contract test |
+| Full isolated test run | 30 passed, including the 50-client contract test |
 | Scoring coverage | 100% branches in backend/game.js and shared/stats.js for the targeted run |
 | Browser checks | Six views at eight widths from 320 to 1440 pixels. axe WCAG A/AA scan at 390 dark and 1280 light |
-| Replay | Three missed deliveries replayed before two live deliveries, maximum gap 2315 ms |
+| Replay | Three missed deliveries replayed before two live deliveries, maximum gap 2314 ms |
 | AI | Nine live Cloudflare delivery types, grounded answers, safety checks and summary selection |
 | PWA | Offline reload at 320, 390 and 1280 pixels, simulated voice input and simulated closed-tab push |
 
@@ -85,7 +102,7 @@ For the local Redis test start a disposable Redis 7 service bound to 127.0.0.1 p
 
 | Clients | Samples | p50 | p95 | p99 | Max |
 | --- | --- | --- | --- | --- | --- |
-| 50 | 200 | 79 ms | 200 ms | 200 ms | 201 ms |
+| 50 | 200 | 26 ms | 65 ms | 70 ms | 70 ms |
 | 100 | 400 | 19 ms | 40 ms | 41 ms | 41 ms |
 | 250 | 1000 | 51 ms | 196 ms | 200 ms | 201 ms |
 

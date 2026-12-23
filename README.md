@@ -91,6 +91,8 @@ Run npm commands from the repository root. The local database stays in the ignor
 
 ## Requirement checks
 
+See the [checklist audit and measured results](docs/ENGINEERING.md#original-checklist-audit) for local verification coverage and device testing limits.
+
 Run `npm run verify` for a build, the isolated test suite and the browser fan flow. This requires Edge or a Chromium channel selected with BROWSER_CHANNEL. With the local demo running, use `npm run verify:demo` to check replay, responsive views, offline access and simulated notifications. The separate AI and feed checks use the configured provider.
 
 | Area | Command | Coverage |

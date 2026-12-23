@@ -89,6 +89,49 @@ try {
   await button("Sign out").click();
   await button("Sign in").waitFor();
   assert.deepEqual(errors, []);
+  const stalled = await browser.newPage();
+  stalled.on("pageerror", (e) => errors.push(e.message));
+  let connections = 0,
+    last = 0;
+  await stalled.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    };
+  });
+  await stalled.routeWebSocket("**/ws?*", (ws) => {
+    const peer = ws.connectToServer();
+    if (++connections === 1)
+      peer.onMessage((raw) => {
+        const item = JSON.parse(raw);
+        if (last) return;
+        if (item.type === "ball") last = item.seq;
+        ws.send(raw);
+      });
+  });
+  await stalled.goto(url);
+  await stalled
+    .locator("article[data-seq]")
+    .first()
+    .waitFor({ timeout: 10000 });
+  await stalled.waitForFunction(
+    (n) =>
+      Number(document.querySelector("article[data-seq]")?.dataset.seq) >= n + 2,
+    last,
+    { timeout: 18000 },
+  );
+  assert.ok(connections >= 2);
+  assert.deepEqual(errors, []);
+  const seqs = await stalled
+    .locator("article[data-seq]")
+    .evaluateAll((nodes) => nodes.map((n) => Number(n.dataset.seq)));
+  assert.deepEqual(
+    seqs,
+    Array.from({ length: seqs.length }, (_, i) => seqs[0] - i),
+  );
+  console.log(
+    "Stalled socket recovered in order with browser storage disabled",
+  );
+
   console.log(
     "Mobile keyboard auth, chat fan-out, abuse rejection, prediction, leaderboard, simulated voice and logout passed",
   );

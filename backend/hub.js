@@ -1,3 +1,4 @@
+import { sequence } from "./sequence.js";
 import { WebSocketServer } from "ws";
 import { createClient } from "redis";
 import { balls, matches, demo } from "../database/db.js";
@@ -38,11 +39,18 @@ export function hub(server, isReady = () => true) {
     }
   }
   wss.on("connection", async (ws, req) => {
+    ws.on("error", () => {});
     if (!isReady()) return ws.close(1013, "Storage initializing");
     try {
       const q = new URL(req.url, "http://localhost").searchParams;
-      const seq = Number(q.get("since"));
-      if (q.get("matchId") !== "demo" || !Number.isSafeInteger(seq) || seq < 0)
+      const cursors = q.getAll("since");
+      const seq = sequence(cursors[0]);
+      if (
+        q.getAll("matchId").length !== 1 ||
+        q.get("matchId") !== "demo" ||
+        cursors.length > 1 ||
+        seq === null
+      )
         return ws.close(1008);
       ws.seq = seq;
       ws.pending = new Map();
@@ -50,7 +58,6 @@ export function hub(server, isReady = () => true) {
       ws.replaying = true;
       ws.ready = true;
       ws.alive = true;
-      ws.on("error", () => {});
       ws.on("pong", () => (ws.alive = true));
       const m = await matches.findOne(demo);
       if (seq > m.seq) return ws.close(1008);

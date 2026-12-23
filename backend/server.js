@@ -1,4 +1,5 @@
 import { compact, situation } from "../shared/stats.js";
+import { sequence } from "./sequence.js";
 import express from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
@@ -140,15 +141,12 @@ const api = express.Router();
 pushRoutes(api, auth);
 app.use("/api/matches/demo", api);
 api.get("/balls", async (req, res) => {
-  const since = Number(req.query.since ?? 0);
-  check(Number.isSafeInteger(since) && since >= 0, 400, "Invalid sequence");
+  const since = sequence(req.query.since);
+  check(since !== null, 400, "Invalid sequence");
   const { seq } = await matches.findOne(demo);
-  const through = Number(req.query.through ?? seq);
-  check(
-    Number.isSafeInteger(through) && through >= 0,
-    400,
-    "Invalid end sequence",
-  );
+  const through = sequence(req.query.through, seq);
+  check(through !== null, 400, "Invalid end sequence");
+  res.type("application/json");
   res.write('{"balls":[');
   let comma = "";
   for await (const b of balls

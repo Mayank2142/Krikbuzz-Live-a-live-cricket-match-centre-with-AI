@@ -54,6 +54,33 @@ test(
     assert.equal((await api("health")).status, "ok");
     await api(match + "chat", { text: "hello" }, 401);
     await api(match + "predictions/me", undefined, 401);
+    for (const query of [
+      "since=",
+      "since=-1",
+      "since=1.1",
+      "since=0&since=1",
+      "through=1e2",
+      "since=9007199254740992",
+    ])
+      await api(match + "balls?" + query, undefined, 400);
+    const response = await fetch("http://" + host + "/api/" + match + "balls");
+    assert.match(response.headers.get("content-type"), /application\/json/);
+    await response.json();
+    for (const suffix of [
+      "&since=0&since=1",
+      "&since=",
+      "&matchId=other",
+      "&since=-1",
+    ]) {
+      const invalid = new WebSocket(
+        "ws://" + host + "/ws?matchId=demo" + suffix,
+      );
+      sockets.push(invalid);
+      const [code] = await once(invalid, "close", {
+        signal: AbortSignal.timeout(2500),
+      });
+      assert.equal(code, 1008);
+    }
     const account = {
       name: "Test",
       email: "fan@example.org",

@@ -17,13 +17,18 @@ try {
       .waitFor();
     await page.getByRole("button", { name: "Scorecard", exact: true }).click();
     assert.equal(await page.locator(".batting tbody tr").count(), 11);
+    await page.getByRole("button", { name: "Insights", exact: true }).click();
+    await page.locator(".bars button").first().waitFor();
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
     });
     await page.context().setOffline(true);
-    await page.reload();
+    await page.goto(new URL("/?offline=1", page.url()).href);
     await page.getByRole("button", { name: "Scorecard", exact: true }).click();
     assert.equal(await page.locator(".batting tbody tr").count(), 11);
+    await page.getByRole("button", { name: "Insights", exact: true }).click();
+    await page.locator(".bars button").first().waitFor();
+    assert.equal(await page.evaluate(() => document.body.scrollWidth), width);
     console.log(width, "live and offline passed");
     await page.close();
   }

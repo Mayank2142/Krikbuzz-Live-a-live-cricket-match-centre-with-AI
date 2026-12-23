@@ -26,8 +26,17 @@ function read(k) {
     return null;
   }
 }
+function cache(k, value) {
+  try {
+    if (value == null) localStorage.removeItem(k);
+    else localStorage.setItem(k, JSON.stringify(value));
+  } catch {
+    /* Quota or private browsing must not interrupt the live match. */
+  }
+}
 async function api(path, data, method) {
   const r = await fetch(path.startsWith("/") ? path : root + path, {
+    signal: AbortSignal.timeout(15000),
     method: method || (data ? "POST" : "GET"),
     headers: {
       "Content-Type": "application/json",
@@ -124,9 +133,7 @@ function App() {
     );
   }
   useEffect(() => {
-    if (lastSummary)
-      localStorage.setItem("lastSummary", JSON.stringify(lastSummary));
-    else localStorage.removeItem("lastSummary");
+    cache("lastSummary", lastSummary);
   }, [lastSummary]);
   function addChat(items) {
     C((old) =>
@@ -138,6 +145,7 @@ function App() {
   useEffect(() => {
     let socket,
       timer,
+      watchdog,
       closed = false,
       delay = 500;
     let revision = 0;
@@ -148,6 +156,7 @@ function App() {
         })
         .catch((e) => E(e.message));
     function retry(waiting = false) {
+      clearTimeout(watchdog);
       if (closed) return;
       S(
         waiting === true
@@ -175,7 +184,21 @@ function App() {
             "/ws?matchId=demo&since=" +
             last.current,
         );
+        // A broken radio link may never deliver a close frame. Detach before opening a replacement.
+        const current = socket;
+        function reconnect() {
+          if (closed || socket !== current) return;
+          current.onmessage = current.onopen = current.onclose = null;
+          current.close();
+          retry();
+        }
+        function arm() {
+          clearTimeout(watchdog);
+          watchdog = setTimeout(reconnect, 9000);
+        }
+        arm();
         socket.onopen = () => {
+          arm();
           delay = 500;
           S(last.current < m.seq ? "Catching up" : "Live");
           // A disconnected client may have missed patches for older balls.
@@ -215,7 +238,8 @@ function App() {
           keepSummary(x);
           if (x.type === "ball") {
             if (x.seq <= last.current) return;
-            if (x.seq !== last.current + 1) return socket.close();
+            if (x.seq !== last.current + 1) return reconnect();
+            arm();
             last.current = x.seq;
             if (x.seq >= m.seq) S("Live");
             F((old) => [x, ...old].slice(0, 60));
@@ -245,12 +269,13 @@ function App() {
     connect();
     return () => {
       closed = true;
+      clearTimeout(watchdog);
       clearTimeout(timer);
       socket?.close();
     };
   }, []);
   useEffect(() => {
-    if (feed.length) localStorage.setItem("feed", JSON.stringify(feed));
+    cache("feed", feed.length ? feed : null);
   }, [feed]);
   async function action(fn, login = false) {
     E("");

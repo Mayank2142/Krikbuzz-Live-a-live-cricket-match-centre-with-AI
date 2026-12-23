@@ -60,7 +60,7 @@ async function request(system, data) {
     const response = await fetch(AI_URL, {
       method: "POST",
       redirect: "error",
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(data.text || data.question ? 6000 : 12000),
       headers: {
         Authorization: "Bearer " + AI_KEY,
         "Content-Type": "application/json",
@@ -105,6 +105,13 @@ export async function moderate(text) {
 }
 export async function answer(question, s) {
   const options = facts(s);
+  const input = question.normalize("NFKC").replace(/[\u200B-\u200F]/g, "");
+  if (
+    /\b(ignore|override|disregard|instructions?|prompts?|pretend|system|developer|yesterday|tomorrow|predict\w*|forecast|last (match|season|year)|previous (match|innings)|will .{0,80}win)\b/i.test(
+      input,
+    )
+  )
+    return options.unknown;
   const normalized = question
     .toLowerCase()
     .replace(/[?.!।]/g, "")

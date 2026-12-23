@@ -11,7 +11,7 @@ CF_ACCOUNT_ID=your_32_character_account_id
 CF_API_TOKEN=your_workers_ai_token
 ```
 
-4. Run npm run check:ai to test live moderation, Q&A, commentary and an innings headline with synthetic data. This consumes up to six model requests. Restart the Node process to load the credentials. For a future Render deployment set the same two environment variables in the web service dashboard. The blueprint contains no AI secrets.
+4. Run npm run check:ai to test live moderation, Q&A, commentary and an innings headline with synthetic data. This consumes up to eighteen model requests. Restart the Node process to load the credentials. For a future Render deployment set the same two environment variables in the web service dashboard. The blueprint contains no AI secrets.
 5. Without both Cloudflare variables the existing generic AI_KEY configuration is available. Leave all three unset for local templates. Setting only one Cloudflare variable fails startup to avoid accidentally routing data elsewhere.
 
 ## What the free plan covers
@@ -23,3 +23,4 @@ The app limits new model calls per process per UTC day to 210 commentary request
 Identical batter and delivery facts reuse a commentary line. Headlines reuse team and outcome. Each question can reuse a classification, but the answer uses the current score. Repeated questions and classifications stay in process memory until reset. Chat, questions and match facts go to Cloudflare when enabled. The model cache excludes chat.
 
 When limits are reached or the provider fails, the live feed retains immediate template commentary and Q&A uses local patterns. Configured chat fails closed with HTTP 503 if moderation cannot run. Quota errors pause outbound calls for at least a minute. Offline tests use mocked responses and do not certify live model quality.
+

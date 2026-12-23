@@ -13,6 +13,8 @@ async function boot() {
       ...process.env,
       PORT: "0",
       AI_KEY: "",
+      CF_ACCOUNT_ID: "",
+      CF_API_TOKEN: "",
       REDIS_URL: "redis://127.0.0.1:16379",
       MONGO_URI: mongo.getUri("scale"),
     },

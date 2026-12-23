@@ -21,7 +21,40 @@ export const provider = cloudflare
   : AI_KEY
     ? "OpenAI-compatible"
     : "local";
+const cache = new Map();
+const limits = { commentary: 210, summary: 20, question: 150, chat: 220 };
+let day,
+  counts,
+  retryAt = 0;
 async function model(system, data) {
+  if (!cloudflare) return request(system, data);
+  const kind =
+    data.text !== undefined
+      ? "chat"
+      : data.question !== undefined
+        ? "question"
+        : data.result !== undefined
+          ? "commentary"
+          : "summary";
+  const now = Date.now(),
+    today = Math.floor(now / 86400000);
+  if (today !== day) {
+    day = today;
+    counts = {};
+    cache.clear();
+  }
+  // Reuse only classification labels and match facts. Never store fan chat.
+  const key = kind === "chat" ? null : kind + JSON.stringify(data);
+  if (key && cache.has(key)) return cache.get(key);
+  if (now < retryAt || (counts[kind] || 0) >= limits[kind]) return "";
+  counts[kind] = (counts[kind] || 0) + 1;
+  const pending = request(system, data);
+  if (key) cache.set(key, pending);
+  const result = await pending;
+  if (key && !result && cache.get(key) === pending) cache.delete(key);
+  return result;
+}
+async function request(system, data) {
   if (!AI_KEY) return "";
   try {
     const response = await fetch(AI_URL, {
@@ -42,6 +75,10 @@ async function model(system, data) {
         ],
       }),
     });
+    if (cloudflare && response.status === 429) {
+      const seconds = Number(response.headers.get("retry-after")) || 60;
+      retryAt = Date.now() + Math.max(60, Math.min(86400, seconds)) * 1000;
+    }
     if (!response.ok) throw Error(String(response.status));
     return (await response.json()).choices[0].message.content.trim();
   } catch (e) {
@@ -99,7 +136,17 @@ export async function enrich(b, save) {
     const highlights = [facts(s).score, facts(s).top, facts(s).rate];
     const title = await model(
       "Write a short cricket innings headline without numbers, using only these facts.",
-      highlights,
+      cloudflare
+        ? {
+            team: s.team,
+            outcome:
+              s.target && s.runs >= s.target
+                ? "target reached"
+                : s.wickets === 10
+                  ? "all out"
+                  : "innings complete",
+          }
+        : highlights,
     );
     await save({
       summary: {

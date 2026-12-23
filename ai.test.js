@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { start, play, facts } from "./game.js";
 test("provider boundary, untrusted outputs and failure handling", async (t) => {
+  delete process.env.CF_ACCOUNT_ID;
+  delete process.env.CF_API_TOKEN;
   process.env.AI_KEY = "fixture";
   process.env.AI_URL = "https://fixture.invalid/v1/chat/completions";
   const { enrich, answer, moderate } = await import("./ai.js");

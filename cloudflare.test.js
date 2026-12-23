@@ -37,3 +37,63 @@ test("incomplete credentials never fall through to another provider", async () =
   await assert.rejects(import("./ai.js?incomplete"), /Set both/);
   process.env.CF_API_TOKEN = "fixture-token";
 });
+test("identical balls coalesce, but answers refresh from current scores", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    const input = JSON.parse(JSON.parse(opts.body).messages[1].content);
+    calls.push(input);
+    const content = input.question ? "score" : "Four for Rohan!";
+    return Response.json({ choices: [{ message: { content } }] });
+  });
+  const b = play(start(), 1, 4);
+  const updates = [];
+  await Promise.all(
+    [b, { ...b, seq: 2 }].map((x) => enrich(x, (y) => updates.push(y))),
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(updates.length, 2);
+  const later = play(b.score, 2, 4).score;
+  for (const score of [b.score, later])
+    assert.equal(await answer("Score?", score), facts(score).score);
+  assert.equal(calls.length, 2);
+});
+test("daily question cap preserves moderation capacity", async (t) => {
+  const fresh = await import("./ai.js?budget");
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    return Response.json({
+      choices: [{ message: { content: calls === 151 ? "SAFE" : "unknown" } }],
+    });
+  });
+  for (let i = 0; i < 160; i++) await fresh.answer("Question " + i, start());
+  assert.equal(calls, 150);
+  assert.equal(await fresh.moderate("Well played"), true);
+});
+test("quota response stops repeated calls and keeps match facts available", async (t) => {
+  const fresh = await import("./ai.js?cooldown");
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    return new Response(null, {
+      status: 429,
+      headers: { "retry-after": "90" },
+    });
+  });
+  assert.equal(await fresh.moderate("Hello"), null);
+  assert.equal(await fresh.answer("Score?", start()), facts(start()).score);
+  assert.equal(calls, 1);
+});
+test("cached headlines never replace the three innings facts", async (t) => {
+  const fresh = await import("./ai.js?highlights");
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ choices: [{ message: { content: "Innings complete!" } }] }),
+  );
+  const b = play(start(), 1, 4);
+  const updates = [];
+  await fresh.enrich({ ...b, score: { ...b.score, ended: true } }, (patch) =>
+    updates.push(patch),
+  );
+  const f = facts(b.score);
+  assert.deepEqual(updates.at(-1).summary.highlights, [f.score, f.top, f.rate]);
+});

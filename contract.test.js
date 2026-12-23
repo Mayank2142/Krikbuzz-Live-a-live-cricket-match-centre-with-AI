@@ -18,6 +18,8 @@ test(
         ...process.env,
         MONGO_URI: uri,
         AI_KEY: "",
+        CF_ACCOUNT_ID: "",
+        CF_API_TOKEN: "",
         REDIS_URL: "",
         PORT: "0",
       },

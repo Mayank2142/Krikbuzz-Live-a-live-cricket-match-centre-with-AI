@@ -20,6 +20,14 @@ import { Chat } from "./Chat.jsx";
 import { Preferences, MiniScore } from "./Preferences.jsx";
 import { Admin } from "./Admin.jsx";
 import "./style.css";
+import { motion, useReducedMotion, animate } from "framer-motion";
+import {
+  Tabs,
+  ScoreDigits,
+  Showcase,
+  Vector,
+  useCallout,
+} from "./Broadcast.jsx";
 
 const tabs = ["Live feed", "Scorecard", "Fan chat", "Leaderboard", "Insights"];
 const icons = [Radio, ChartNoAxesColumn, MessagesSquare, Trophy, Activity];
@@ -28,6 +36,14 @@ function Chip({ b }) {
   return <span className={"chip c" + b.result}>{b.result}</span>;
 }
 function App() {
+  const reduce = useReducedMotion(),
+    [event, show] = useCallout();
+  function openDialog() {
+    const el = dialog.current;
+    el.showModal();
+    if (!reduce)
+      animate(el, { opacity: [0, 1], y: [12, 0] }, { duration: 0.18 });
+  }
   const [feed, F] = useState(read("feed") || []),
     [status, S] = useState("Connecting"),
     [filter, setFilter] = useState("All"),
@@ -236,6 +252,7 @@ function App() {
             arm();
             last.current = x.seq;
             if (x.seq >= m.seq) S("Live");
+            if (x.seq > m.seq && !document.hidden) show(x);
             F((old) => [x, ...old].slice(0, 60));
             if (alertRef.current && x.wicket && x.seq > m.seq)
               navigator.serviceWorker?.ready.then((r) =>
@@ -291,7 +308,7 @@ function App() {
   }, [feed]);
   async function action(fn, login = false) {
     E("");
-    if (login && !user) return dialog.current.showModal();
+    if (login && !user) return openDialog();
     D(true);
     try {
       await fn();
@@ -422,7 +439,7 @@ function App() {
                       alertRef.current = false;
                       return;
                     }
-                    if (!user) return dialog.current.showModal();
+                    if (!user) return openDialog();
                     const sub =
                       old ||
                       (await reg.pushManager.subscribe({
@@ -454,7 +471,7 @@ function App() {
                       await api("/api/auth/logout", {});
                       logout();
                     })
-                  : dialog.current.showModal()
+                  : openDialog()
               }
             >
               <UserRound />
@@ -487,6 +504,7 @@ function App() {
         {s && <MiniScore s={s} status={status} />}
         {!s ? (
           <section className="skeleton" role="status">
+            <Vector type="loading" />
             {status} · Waiting for a delivery…
             {status.includes("retry") && (
               <button onClick={() => window.location.reload()}>
@@ -497,6 +515,7 @@ function App() {
         ) : (
           <>
             <div className="hero">
+              <Showcase event={status === "Live" ? event : null} />
               <div className="row">
                 <b className="live" role="status">
                   ● {status}
@@ -512,8 +531,7 @@ function App() {
                     {s.team}
                   </h2>
                   <div className="score" aria-live="polite" aria-atomic="true">
-                    {s.runs}
-                    <em>/{s.wickets}</em> <small>{s.overs} ov</small>
+                    <ScoreDigits s={s} /> <small>{s.overs} ov</small>
                   </div>
                 </div>
                 <div className="opponent">
@@ -559,22 +577,13 @@ function App() {
             </div>
             <div className="layout">
               <div className="left">
-                <nav aria-label="Match sections">
-                  {tabs.map((t, i) => {
-                    const Icon = icons[i];
-                    return (
-                      <button
-                        key={t}
-                        aria-pressed={i === tab}
-                        onClick={() => T(i)}
-                      >
-                        <Icon />
-                        {t}
-                      </button>
-                    );
-                  })}
-                </nav>
-                <section>
+                <Tabs tabs={tabs} icons={icons} active={tab} choose={T} />
+                <motion.section
+                  key={tab === 4 || tab === 1 ? "innings" : tab}
+                  initial={reduce ? false : { opacity: 0.9, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.18 }}
+                >
                   {tab === 0 && (
                     <>
                       <h2>Ball by ball</h2>
@@ -718,7 +727,7 @@ function App() {
                       ))}
                     </>
                   )}
-                </section>
+                </motion.section>
               </div>
               <aside>
                 <section className="predict">

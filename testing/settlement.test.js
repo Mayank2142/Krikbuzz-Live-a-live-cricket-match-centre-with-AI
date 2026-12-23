@@ -7,6 +7,7 @@ test("concurrent predictions lock on a wide and settle exactly once with extras"
   const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   process.env.MONGO_URI = mongo.getUri("settlement");
   const {
+    resultsStore,
     client,
     init,
     balls,
@@ -90,6 +91,8 @@ test("concurrent predictions lock on a wide and settle exactly once with extras"
   await predict(fans[1], { ...guesses[1], innings: 2, over: 2 });
   const win = await tick(true, "Nb");
   assert.equal(win.score.ended, true);
+  await init();
+  assert.equal((await resultsStore.findOne({ _id: win.seq })).score.runs, 2);
   assert.equal(win.score.legalBalls, 0);
   assert.equal(
     await bets.countDocuments({

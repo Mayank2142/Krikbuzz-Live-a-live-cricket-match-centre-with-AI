@@ -1,5 +1,6 @@
 import {
   balls,
+  resultsStore,
   matches,
   demo,
   deliveriesThrough,
@@ -7,16 +8,9 @@ import {
 } from "../database/db.js";
 import { analyse, situation } from "../shared/stats.js";
 export async function results(before = Number.MAX_SAFE_INTEGER) {
-  return balls
-    .find(
-      {
-        matchId: "demo",
-        "score.ended": true,
-        innings: { $mod: [2, 0], $lt: before },
-      },
-      { projection: { _id: 0, innings: 1, score: 1, summary: 1, seq: 1 } },
-    )
-    .sort({ seq: -1 })
+  return resultsStore
+    .find({ innings: { $lt: before } })
+    .sort({ innings: -1 })
     .limit(12)
     .map((b) => ({
       game: b.innings / 2,

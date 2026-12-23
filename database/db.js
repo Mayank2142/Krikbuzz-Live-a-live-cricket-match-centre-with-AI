@@ -13,6 +13,7 @@ export const [matches, balls, bets, users, sessions, chat] = [
   "sessions",
   "chat",
 ].map((k) => db.collection(k));
+export const resultsStore = db.collection("matchResults");
 export const jobs = db.collection("aiJobs");
 export const demo = { _id: "demo" };
 export function check(ok, status, message) {
@@ -23,6 +24,9 @@ export async function init() {
     db
       .collection("usageCounters")
       .createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
+    db.collection("reports").createIndex({ status: 1, created: 1 }),
+    db.collection("moderationActions").createIndex({ time: -1 }),
+    resultsStore.createIndex({ innings: -1 }, { unique: true }),
     jobs.createIndex({ due: 1 }),
     sessions.createIndex({ user: 1, expires: -1 }),
     users.createIndex({ email: 1 }, { unique: true }),
@@ -54,6 +58,7 @@ export async function init() {
       { partialFilterExpression: { summary: { $exists: true } } },
     ),
   ]);
+  await backfillResults();
   await matches.updateOne(
     demo,
     {
@@ -83,6 +88,11 @@ export async function tick(force = false, event) {
     if (!m) return;
     const b = play(m.score, m.seq + 1, event);
     await balls.insertOne({ ...b }, opts);
+    if (b.score.ended && b.innings % 2 === 0)
+      await resultsStore.insertOne(
+        { _id: b.seq, seq: b.seq, innings: b.innings, score: b.score },
+        opts,
+      );
     await jobs.insertOne({ _id: b.seq, due: Date.now(), attempt: 0 }, opts);
     await matches.updateOne(
       demo,
@@ -253,4 +263,27 @@ export function deliveriesThrough(innings, seq) {
     )
     .sort({ seq: 1 })
     .toArray();
+}
+
+export async function backfillResults() {
+  const migrations = db.collection("schemaMigrations"),
+    _id = "results-v1";
+  if (await migrations.findOne({ _id })) return;
+  for await (const b of balls
+    .find(
+      { matchId: "demo", "score.ended": true, innings: { $mod: [2, 0] } },
+      { projection: { _id: 0, seq: 1, innings: 1, score: 1, summary: 1 } },
+    )
+    .sort({ seq: -1 })) {
+    await resultsStore.updateOne(
+      { _id: b.seq },
+      { $setOnInsert: b },
+      { upsert: true },
+    );
+  }
+  await migrations.updateOne(
+    { _id },
+    { $setOnInsert: { time: new Date() } },
+    { upsert: true },
+  );
 }

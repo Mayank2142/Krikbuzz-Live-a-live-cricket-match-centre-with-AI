@@ -1,4 +1,9 @@
-import { balls, jobs, deliveriesThrough } from "../database/db.js";
+import {
+  resultsStore,
+  balls,
+  jobs,
+  deliveriesThrough,
+} from "../database/db.js";
 import { enrich, provider } from "./ai.js";
 export function worker(emit) {
   let running = 0;
@@ -20,6 +25,11 @@ export function worker(emit) {
         b,
         async (patch) => {
           await balls.updateOne(filter, { $set: patch });
+          if (patch.summary && b.innings % 2 === 0)
+            await resultsStore.updateOne(
+              { _id: b.seq },
+              { $set: { summary: patch.summary } },
+            );
           emit({ type: "update", seq: b.seq, ...patch });
           if (patch.commentary) done = true;
         },

@@ -41,7 +41,8 @@ Sessions use random bearer tokens with hashed server records and seven-day expir
 
 The integration test launches a fresh MongoDB replica set and Node server, checks authentication, role changes, chat, Q&A fallback, predictions, standings, 50 concurrent sockets, HTTP history and reconnect replay. It measures local time from delivery creation to client receipt. No external provider or Redis is required.
 
-Offline mode retains a cached shell and scorecard after an online visit. Voice input depends on browser speech recognition. Bell notifications require permission, HTTPS or localhost, and an active page. Closed-app Web Push requires a separate subscription and delivery service.
+Offline mode retains a cached shell and scorecard after an online visit. Voice input depends on browser speech recognition. Bell notifications require permission and HTTPS or localhost. With VAPID credentials configured, signed-in fans can subscribe to background Web Push. Without them the bell uses page notifications.
 
-Before launch validate the live AI provider, two-instance Redis path, failover, public latency and device permissions. Ball history grows continuously. Size storage and monitor replay costs. Redis events for chat and commentary are transient. Reload history after a broker interruption. The simulator runs in the API process and needs an always-on host.
+Before launch validate the live AI provider, failover, public latency and device permissions. See [deployment and scaling checks](DEPLOY.md). Ball history grows continuously. Size storage and monitor replay costs. Redis events for chat and commentary are transient. Reload history after a broker interruption. The simulator runs in the API process and needs an always-on host.
 With the demo running and Edge installed, run node smoke.js for live and offline browser checks at 390 and 1280 pixels. Override BASE_URL and BROWSER_CHANNEL for other environments.
+

@@ -1,0 +1,27 @@
+# Applying this blueprint provisions paid compute. Review costs first.
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: docker
+    region: singapore
+    plan: starter
+    numInstances: 2
+    healthCheckPath: /api/ready
+    autoDeployTrigger: off
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AI_KEY
+        sync: false
+      - key: AI_MODEL
+        value: gpt-4o-mini
+      - key: AI_URL
+        value: https://api.openai.com/v1/chat/completions
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false

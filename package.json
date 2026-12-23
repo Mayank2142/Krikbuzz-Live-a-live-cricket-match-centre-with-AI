@@ -8,7 +8,8 @@
     "start": "node --env-file-if-exists=.env server.js",
     "build": "vite build",
     "demo": "node --env-file-if-exists=.env local.js",
-    "check:ai": "node --env-file-if-exists=.env check-ai.js"
+    "check:ai": "node --env-file-if-exists=.env check-ai.js",
+    "check:feed": "node live-feed.js"
   },
   "keywords": [],
   "author": "",

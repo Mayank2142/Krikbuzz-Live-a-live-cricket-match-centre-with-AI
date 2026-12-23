@@ -25,6 +25,10 @@ test(
       },
       stdio: ["ignore", "pipe", "inherit"],
     });
+    function checkWire(row) {
+      for (const key of ["reserve", "nextAt", "privatePlan", "_id"])
+        assert.ok(!Object.hasOwn(row, key), key);
+    }
     const sockets = [];
     t.after(async () => {
       sockets.forEach((s) => s.terminate());
@@ -162,6 +166,7 @@ test(
       ws.received = [];
       ws.on("message", (msg) => {
         const b = JSON.parse(msg);
+        if (["ball", "update"].includes(b.type)) checkWire(b);
         if (b.type === "ball")
           ws.received.push({ seq: b.seq, ms: Date.now() - b.time });
       });
@@ -199,7 +204,16 @@ test(
     assert.ok(
       !(await api(match + "chat")).messages.some((x) => x._id === posted._id),
     );
-    for (let i = 0; i < 3; i++) await api(match + "simulate", {});
+    for (let i = 0; i < 3; i++) checkWire(await api(match + "simulate", {}));
+    // Simulate pre-upgrade documents in both HTTP and socket replay windows.
+    const legacy = await db
+      .db()
+      .collection("balls")
+      .updateMany(
+        { seq: { $gt: m.seq, $lte: m.seq + 6 } },
+        { $set: { reserve: [6, 4], nextAt: 100, privatePlan: [0] } },
+      );
+    assert.equal(legacy.matchedCount, 6);
     const replay = connect(m.seq + 3);
     await once(replay, "open");
     await sleep(300);
@@ -210,11 +224,13 @@ test(
     const bounded = await api(
       match + "balls?since=" + m.seq + "&through=" + (m.seq + 2),
     );
+    bounded.balls.forEach(checkWire);
     assert.deepEqual(
       bounded.balls.map((b) => b.seq),
       [m.seq + 1, m.seq + 2],
     );
     const { balls } = await api(match + "balls?since=" + m.seq);
+    balls.forEach(checkWire);
     assert.deepEqual(
       balls.map((x) => x.seq),
       balls.map((_, i) => m.seq + i + 1),

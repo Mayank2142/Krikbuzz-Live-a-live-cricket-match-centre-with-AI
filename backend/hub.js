@@ -38,6 +38,7 @@ export function hub(server, isReady = () => true) {
     }
   }
   function broadcast(data) {
+    if (data.type === "update") data = publicBall(data);
     if (data.type === "ball") {
       delay = Date.now() - data.time;
       if (delay > 1000)

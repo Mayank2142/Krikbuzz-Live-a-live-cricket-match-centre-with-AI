@@ -45,6 +45,29 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(url);
+  await page.waitForFunction(
+    () => JSON.parse(localStorage.getItem("feed") || "[]").length > 0,
+  );
+  await page.evaluate(() => {
+    const rows = JSON.parse(localStorage.getItem("feed"));
+    const legacy = { ...rows[0], reserve: [4, 6], nextAt: 1 };
+    localStorage.setItem(
+      "feed",
+      JSON.stringify([
+        { ...legacy, seq: legacy.seq + 1000, buffered: true },
+        legacy,
+        ...rows.slice(1),
+      ]),
+    );
+  });
+  await page.reload();
+  await page.waitForFunction(() => {
+    const rows = JSON.parse(localStorage.getItem("feed") || "[]");
+    return (
+      rows.length > 0 &&
+      rows.every((b) => !("reserve" in b || "nextAt" in b || "buffered" in b))
+    );
+  });
   for (const mode of ["server", "database"]) {
     await page.waitForFunction(
       () => {

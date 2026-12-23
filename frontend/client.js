@@ -1,3 +1,4 @@
+import { publicBall } from "../shared/delivery.js";
 const root = "/api/matches/demo/";
 let memorySession;
 export function read(k) {
@@ -50,6 +51,7 @@ export function read(k) {
       )
     )
       return null;
+    if (k === "feed") return value.filter((b) => !b.buffered).map(publicBall);
     return value;
   } catch {
     return null;

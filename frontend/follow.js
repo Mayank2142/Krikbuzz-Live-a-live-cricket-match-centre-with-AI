@@ -1,3 +1,4 @@
+import { publicBall } from "../shared/delivery.js";
 // One cursor for both transports. Only a contiguous delivery advances it.
 export function followMatch({ api, initial, status, reset, receive, sync }) {
   let cursor = initial,
@@ -29,7 +30,7 @@ export function followMatch({ api, initial, status, reset, receive, sync }) {
     if (ball.seq !== cursor + 1 || !ball.score) throw Error("Delivery gap");
     cursor = ball.seq;
     lastProgress = Date.now();
-    receive(ball, cursor > head);
+    receive(publicBall(ball), cursor > head);
   }
   function report() {
     status(
@@ -144,7 +145,8 @@ export function followMatch({ api, initial, status, reset, receive, sync }) {
           const x = JSON.parse(data);
           if (x.type === "resync") return retry();
           if (x.type !== "ball") {
-            if (!fallback) receive(x, false);
+            if (!fallback)
+              receive(x.type === "update" ? publicBall(x) : x, false);
             return;
           }
           if (!Number.isSafeInteger(x.seq) || !x.score) return retry();

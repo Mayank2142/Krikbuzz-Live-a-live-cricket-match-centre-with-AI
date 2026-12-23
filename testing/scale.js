@@ -71,6 +71,7 @@ try {
       ws.chat = [];
       ws.on("message", (raw) => {
         const m = JSON.parse(raw);
+        if (m.type === "ball") assert.ok(!("reserve" in m || "nextAt" in m));
         if (m.type === "ball")
           ws.balls.push({ seq: m.seq, time: m.time, received: Date.now() });
         if (m.type === "resync") ws.resync = true;

@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import commentary from "./commentary.json" with { type: "json" };
 export const buckets = ["0-5", "6-10", "11+"];
 export const bucket = (r) => (r < 6 ? 0 : r <= 10 ? 1 : 2);
@@ -38,9 +39,7 @@ export function next(s) {
 export function play(
   prev,
   seq,
-  event = [0, 0, 1, 1, 1, 2, 2, 3, 4, 4, 6, "W", "Wd", "Nb"][
-    Math.floor(Math.random() * 14)
-  ],
+  event = [0, 0, 1, 1, 1, 2, 2, 3, 4, 4, 6, "W", "Wd", "Nb"][randomInt(14)],
 ) {
   if (
     !Object.hasOwn(commentary, event) ||

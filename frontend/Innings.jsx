@@ -23,7 +23,7 @@ function extend(current, feed) {
     deliveries: current.deliveries.concat(changes.map(compact)),
   };
 }
-export function useTimeline(feed, status, api, read, display = feed) {
+export function useTimeline(feed, status, api, read) {
   const b = feed[0],
     n = b?.innings;
   const [data, setData] = useState(() => read("timeline"));
@@ -63,11 +63,10 @@ export function useTimeline(feed, status, api, read, display = feed) {
       localStorage.setItem("history", JSON.stringify(history));
     } catch {}
   }, [data, history]);
-  // Buffered balls are display-only and never enter the cached timeline.
-  const current = extend(data, display);
+  const current = extend(data, feed);
   return {
     live:
-      current && b && current.innings === n && current.seq === display[0].seq
+      current && b && current.innings === n && current.seq === b.seq
         ? current
         : null,
     history,

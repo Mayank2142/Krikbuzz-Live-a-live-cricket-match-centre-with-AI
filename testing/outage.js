@@ -4,7 +4,6 @@ import { once } from "node:events";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
-import { buffered } from "../shared/reserve.js";
 
 const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
 const uri = mongo.getUri("outage");
@@ -51,7 +50,9 @@ try {
       () => {
         const b = JSON.parse(localStorage.getItem("feed") || "[]")[0];
         return (
-          b?.reserve?.length >= 3 &&
+          b?.seq &&
+          !b.complete &&
+          !b.score.ended &&
           Date.now() - b.time < 900 &&
           document.querySelector(".hero .live")?.textContent.includes("Live")
         );
@@ -65,18 +66,17 @@ try {
     console.log("Interrupting", mode, anchor.seq);
     if (mode === "server") await stop();
     else await mongo.stop({ doCleanup: false });
-    const expected = buffered(anchor, Infinity);
-    const row = page.locator("article[data-buffered]").first();
-    await row.waitFor({ timeout: 15000 });
-    const shown = Number(await row.getAttribute("data-buffered"));
-    assert.ok(shown > anchor.seq);
+    await page.locator(".recoveryNotice").waitFor({ timeout: 20000 });
+    await sleep(5000);
+    assert.equal(await page.locator("[data-buffered]").count(), 0);
+    assert.ok(!("reserve" in anchor));
     assert.equal(
       await page.evaluate(
         () => JSON.parse(localStorage.getItem("feed"))[0].seq,
       ),
       anchor.seq,
     );
-    assert.ok(await page.locator(".bufferNotice").isVisible());
+    assert.ok(await page.locator(".recoveryNotice").isVisible());
     assert.ok(
       await page.getByRole("button", { name: "Ask", exact: true }).isDisabled(),
     );
@@ -91,14 +91,6 @@ try {
       String(anchor.seq),
     );
     if (mode === "server") {
-      await page
-        .locator('article[data-buffered="' + expected.at(-1).seq + '"]')
-        .waitFor({ timeout: 45000 });
-      await sleep(2700);
-      assert.equal(
-        await row.getAttribute("data-buffered"),
-        String(expected.at(-1).seq),
-      );
       await start();
     } else {
       const response = await fetch(url + "/api/ready", {
@@ -112,23 +104,23 @@ try {
     await page.waitForFunction(
       (n) =>
         Number(document.querySelector("article[data-seq]")?.dataset.seq) > n &&
-        !document.querySelector(".bufferNotice"),
-      expected.at(-1).seq,
+        !document.querySelector(".recoveryNotice"),
+      anchor.seq,
       { timeout: 55000 },
     );
     const { balls } = await (
       await fetch(url + "/api/matches/demo/balls?since=" + anchor.seq)
     ).json();
-    for (const [i, planned] of expected.entries()) {
-      assert.equal(balls[i].seq, planned.seq);
-      assert.deepEqual(balls[i].score, planned.score);
-      assert.equal(balls[i].result, planned.result);
+    assert.ok(balls.length);
+    for (const [i, ball] of balls.entries()) {
+      assert.equal(ball.seq, anchor.seq + i + 1);
+      assert.ok(!("reserve" in ball));
     }
     assert.deepEqual(errors, []);
     console.log(
       mode,
       "outage reconciled",
-      expected.length,
+      balls.length,
       "deliveries from",
       anchor.seq,
     );

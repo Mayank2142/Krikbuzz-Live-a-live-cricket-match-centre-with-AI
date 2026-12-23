@@ -1,4 +1,4 @@
-import { plan, cadence } from "../shared/reserve.js";
+const cadence = 2300;
 import { MongoClient } from "mongodb";
 import { play, start, next, points, buckets } from "../backend/game.js";
 export const client = new MongoClient(
@@ -91,14 +91,12 @@ export async function tick(force = false, event) {
       opts,
     );
     if (!m) return;
-    // Only isolated tests supply an explicit delivery. Admin ticks use the
-    // same committed order as automatic ticks, even after a restart.
-    const pending = event === undefined ? m.reserve || [] : [];
-    const b = play(m.score, m.seq + 1, event ?? pending[0]);
-    b.reserve = pending.length > 1 ? pending.slice(1) : plan(b);
-    const catchingUp =
-      !force && pending.length && !b.complete && !b.score.ended;
-    b.nextAt = (catchingUp ? m.due : b.time) + cadence;
+    // Ignore previously disclosed legacy plans, including on a rolling upgrade.
+    // Draw one result only. Catch up within the locked over, then give the
+    // next over its full prediction window, even after prolonged downtime.
+    const b = play(m.score, m.seq + 1, event);
+    const catchUp = !force && m.inOver && !b.complete && !b.score.ended;
+    const nextAt = (catchUp ? m.due : b.time) + cadence;
     await balls.insertOne({ ...b }, opts);
     if (b.score.ended && b.innings % 2 === 0)
       await resultsStore.insertOne(
@@ -112,9 +110,10 @@ export async function tick(force = false, event) {
         $set: {
           score: b.score,
           next: b.next,
-          due: b.nextAt,
-          reserve: b.reserve,
+          due: nextAt,
+          inOver: !b.complete && !b.score.ended,
         },
+        $unset: { reserve: "" },
       },
       opts,
     );
@@ -138,7 +137,7 @@ export async function tick(force = false, event) {
         { $set: { void: true, settled: true } },
         opts,
       );
-    return b;
+    return { ...b, nextAt };
   });
 }
 export function predict(user, { innings, over, bucket }) {

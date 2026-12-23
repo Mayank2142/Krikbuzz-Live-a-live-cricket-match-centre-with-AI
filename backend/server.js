@@ -1,3 +1,4 @@
+import { publicBall } from "../shared/delivery.js";
 import { compact, situation } from "../shared/stats.js";
 import { sequence } from "./sequence.js";
 import { standings, personal } from "./ranking.js";
@@ -141,7 +142,7 @@ api.get("/balls", async (req, res) => {
     })
     .sort({ seq: 1 })) {
     if (res.destroyed) return;
-    if (!res.write(comma + JSON.stringify(b)))
+    if (!res.write(comma + JSON.stringify(publicBall(b))))
       await new Promise((resolve) => {
         function resume() {
           res.off("drain", resume);
@@ -343,7 +344,7 @@ const drain = worker(emit);
 async function advance(force) {
   const b = await tick(force);
   if (!b) return;
-  emit(b);
+  emit(publicBall(b));
   notify(b).catch(() => console.warn("Push dispatch failed"));
   if (b.complete || b.score.ended || (b.over === 1 && b.score.legalBalls <= 1))
     refreshBoard();
@@ -352,7 +353,7 @@ async function advance(force) {
 }
 api.post("/simulate", auth, async (req, res) => {
   check(req.user.role === "admin", 403, "Admin only");
-  res.json(await advance(true));
+  res.json(publicBall(await advance(true)));
 });
 app.use("/api", (req, res) =>
   res.status(404).json({ error: "Unknown match or route" }),

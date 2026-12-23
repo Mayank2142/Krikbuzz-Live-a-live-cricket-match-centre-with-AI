@@ -1,3 +1,4 @@
+import { publicBall } from "../shared/delivery.js";
 import { sequence } from "./sequence.js";
 import { WebSocketServer } from "ws";
 import { createClient } from "redis";
@@ -26,7 +27,7 @@ export function hub(server, isReady = () => true) {
           received: b.seq,
         }),
       );
-    ws.pending.set(b.seq, b);
+    ws.pending.set(b.seq, publicBall(b));
     if (ws.pending.size > 512) return ws.terminate();
     while (ws.pending.has(ws.seq + 1) && ws.readyState === 1) {
       const seq = ++ws.seq;

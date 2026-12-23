@@ -34,3 +34,11 @@ Use npm run demo for local browser tests. The container requires an externally a
 With the demo running and Cloudflare configured, run npm run check:feed. It opens 50 WebSockets and a mobile Edge window. It verifies ordered deliveries, measures live ball latency after the first message, and compares a commentary update against HTTP replay and the rendered feed. Use BASE_URL to target a future deployed service and synchronize clocks before measuring remote latency.
 
 Run node testing/smoke-push.js to close the test tab and exercise the installed service worker with a synthetic wicket. It intercepts the notification and click actions inside an isolated Edge context. This tests the service worker logic only. Verify actual background delivery separately on an opted-in device.
+
+## Existing Render services
+
+The web service krikbuzz-live and the private Key Value service krikbuzz-events were created manually on the Singapore free tier. Avoid applying the blueprint again to the same workspace. The public Git repository connection requires manual deploys for later commits.
+
+Run node testing/deployed.js to check https://krikbuzz-live-t0rm.onrender.com or set BASE_URL for another deployment. The probe checks the frontend bundle, manifest, service worker, process health, database readiness, WebSocket and replay. Exit code 2 means the match is unavailable even though the web process is responding. Run the 50-client and reconnect checks only after readiness passes.
+
+For the first deployment, get the service network ranges from Render Connect > Outbound IP Addresses. Set the Atlas access list to those ranges and configure a dedicated database user with readWrite on krikbuzz only. Add MONGO_URI and the internal REDIS_URL alongside the AI and VAPID credentials in the web service environment. Save and restart the service. Do not commit secret values or expose them in frontend settings.

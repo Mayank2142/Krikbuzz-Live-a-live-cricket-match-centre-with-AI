@@ -127,7 +127,6 @@ krikbuzz-live/
 │   ├── main.jsx                  Match centre and interaction state
 │   ├── client.js                 HTTP requests and local cache
 │   ├── follow.js                 Socket, polling and ordered replay
-│   ├── useReserve.js             Display-only buffered deliveries
 │   ├── Innings.jsx               Scorecards, charts and history
 │   ├── Atlas.jsx, stage.js       Pitch map and 3D rendering
 │   ├── Chat.jsx, Squads.jsx, Admin.jsx
@@ -142,7 +141,7 @@ krikbuzz-live/
 ├── database/
 │   ├── db.js                     Collections, indexes and transactions
 │   └── local.js                  Development replica set
-├── shared/                       Stats, validation and locked-over schedule
+├── shared/                       Stats, validation and public delivery fields
 ├── testing/                      Contract, browser, scale and outage checks
 ├── tools/                        Model and animation generators
 ├── docs/                         Screenshots, Postman and engineering guide
@@ -158,13 +157,13 @@ krikbuzz-live/
 | If this happens | What the fan sees |
 | --- | --- |
 | WebSocket fails, stalls for 6.5 seconds or skips a sequence | HTTP backup catches up from the last confirmed sequence and retries the socket with backoff. A valid socket delivery stops polling. |
-| App, database or network becomes unavailable during a locked over | A browser with the stored schedule shows buffered deliveries after a 3.7-second gap. It labels them separately and pauses picks, questions and chat. |
-| The over ends or no schedule is available | The last available score remains visible. Confirmed history and standings resume when the service returns. A first visit offline requires a previously cached app shell. |
+| App, database or network becomes unavailable | The last confirmed score and timestamp stay visible. Once disconnected, chat, picks and questions pause. |
+| Connection returns | The app requests missing deliveries after its confirmed sequence. A first visit offline needs a previously cached shell and score. |
 | Redis disconnects | Each server repairs ball gaps from MongoDB. Clients refresh transient state after both broker connections recover. |
 | AI is unavailable | Validated prior lines or templates cover commentary. Known questions use computed facts. Configured moderation returns 503 when it cannot decide. |
 | WebGL is unavailable | A 2D view preserves filters and score access. |
 
-The simulator stores at most **16 future outcomes within the already locked over**. Anyone inspecting the demo payload can see that over’s remaining planned results early. No future over is included. Buffered entries never advance the confirmed cursor, settle picks or trigger wicket pushes. The service commits the same sequence after restart. Free hosting can sleep, and this buffer cannot provide indefinite availability.
+The server draws one result per delivery inside the MongoDB transaction. No later results are generated in advance. HTTP and WebSocket replay return only public fields, even for older records. If both transports fail, the score pauses. After restart the simulator can catch up within the locked over and gives fans a fresh prediction window at the boundary. Free hosting can sleep.
 
 ## Command reference
 
@@ -182,11 +181,13 @@ npm run test:integration
 npm run test:coverage
 npm run test:browser
 npm run test:outage
+node testing/public-deliveries.js
 npm run verify
 ```
 
 - `npm test` runs the Node test suite. Integration and coverage target smaller groups. Type checking covers selected JavaScript modules.
 - `verify` builds the frontend, runs the Node suite and runs the browser fan flow. It does not include the separate outage or Redis drills.
+- `node testing/public-deliveries.js` checks archived and recent HTTP results, socket replay and live fields against a running server. Set `BASE_URL` to check a hosted deployment.
 - `test:outage` stops and restarts only the app and MongoDB instances it creates. It checks score reconciliation and HTTP 503 during a database interruption.
 - Browser checks use an installed Edge browser by default. To use installed Chrome instead, set `$env:BROWSER_CHANNEL="chrome"` in PowerShell or `export BROWSER_CHANNEL=chrome` in Bash or Zsh before running them. Playwright Core does not install a browser for you.
 

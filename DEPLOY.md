@@ -20,9 +20,15 @@ For repeat checks set `BASE_URL` to the link above without a trailing slash. Run
 
 These measurements cover a warm instance and a small sample. Sleep, cold starts, network distance, device permissions and database growth can affect future results. Monitor the free Atlas storage limit as the delivery history grows.
 
-### Recovery release
+### Confirmed deliveries only
 
-On revision `0a4c741`, all 200 measured samples across 50 public sockets arrived within 120 ms (median 86 ms). A second 50-client AI run had a maximum of 529 ms. Reconnect replayed three balls followed by two live deliveries with a maximum gap of 2,301 ms. An isolated browser lost connectivity after sequence 947, showed buffered deliveries 948 and 949, and reconciled both scores against hosted history. The completed eighth innings contained 99 deliveries, 86 legal balls, 13 generated lines and 86 validated reused lines. All three highlights were present.
+Render Free deployed `ab1bc8d`. The public check inspected the first ten historical deliveries, HTTP and WebSocket replay of 1507 through 1509, and live deliveries 1510 through 1512. No upcoming results or scheduler fields were returned. Reload previously open tabs to replace the old client. The server ignores old plans and draws each delivery individually.
+
+An initial latency assertion failed without recording individual timings. The revised check verifies sequence continuity from connection setup and times four new balls after all 50 sockets open. Across two warm public runs (200 observations each), median / maximum delays were 142 / 153 ms and 84 / 251 ms. Both runs confirmed commentary persistence and mobile rendering. These samples cannot establish why the earlier assertion failed.
+
+### Earlier recovery release
+
+On revision `0a4c741`, all 200 measured samples across 50 public sockets arrived within 120 ms (median 86 ms). A second 50-client AI run had a maximum of 529 ms. Reconnect replayed three balls followed by two live deliveries with a maximum gap of 2,301 ms. In this superseded release only, an isolated browser lost connectivity after sequence 947, showed buffered deliveries 948 and 949, and reconciled both scores against hosted history. The completed eighth innings contained 99 deliveries, 86 legal balls, 13 generated lines and 86 validated reused lines. All three highlights were present.
 
 The authenticated hosted test, both simulated voice languages, 3D and 2D rendering, offline reload, accessibility checks and a simulated notification passed. Forced server, database and Redis outages ran on disposable local infrastructure. Chat rate limiting, cross-instance delivery and authorized admin simulation were verified in isolation. No public service was deliberately stopped.
 

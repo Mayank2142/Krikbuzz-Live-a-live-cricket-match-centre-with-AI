@@ -488,3 +488,21 @@ dialog input {
     min-width: 30px;
   }
 }
+.err {
+  padding: 4px 12px;
+  max-width: 92vw;
+  border-radius: 12px;
+}
+@media (max-width: 600px) {
+  input {
+    font-size: 16px;
+  }
+  .predict p {
+    grid-column: 1/-1;
+  }
+  .predict button,
+  header button,
+  form button {
+    min-height: 44px;
+  }
+}

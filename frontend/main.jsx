@@ -18,7 +18,13 @@ import "./style.css";
 const root = "/api/matches/demo/";
 const tabs = ["Live feed", "Scorecard", "Fan chat", "Leaderboard"];
 const icons = [Radio, ChartNoAxesColumn, MessagesSquare, Trophy];
-const read = (k) => JSON.parse(localStorage.getItem(k) || "null");
+function read(k) {
+  try {
+    return JSON.parse(localStorage.getItem(k) || "null");
+  } catch {
+    return null;
+  }
+}
 async function api(path, data, method) {
   const r = await fetch(path.startsWith("/") ? path : root + path, {
     method: method || (data ? "POST" : "GET"),
@@ -47,6 +53,7 @@ function App() {
     [choice, P] = useState(read("pick")),
     [signup, A] = useState(false),
     [answer, Q] = useState(""),
+    [listening, setListening] = useState(false),
     [question, H] = useState(""),
     [alerts, N] = useState(false),
     [busy, D] = useState(false);
@@ -224,7 +231,14 @@ function App() {
     if (q.trim())
       action(async () => {
         H(q);
-        Q((await api("ask", { question: q })).answer);
+        Q("Checking the score…");
+        try {
+          const result = await api("ask", { question: q });
+          Q(result.answer + " · Delivery #" + result.seq);
+        } catch (err) {
+          Q("");
+          throw err;
+        }
       });
   }
   const speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -313,10 +327,13 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        {error && (
-          <button role="alert" className="err" onClick={() => E("")}>
-            {error} ×
-          </button>
+        {error && !dialog.current?.open && (
+          <div role="alert" className="err">
+            {error}{" "}
+            <button aria-label="Dismiss error" onClick={() => E("")}>
+              ×
+            </button>
+          </div>
         )}
         <div className="row title">
           <h1>India vs Australia</h1>
@@ -339,7 +356,7 @@ function App() {
                     <i className={s.team} />
                     {s.team}
                   </h2>
-                  <div className="score" aria-live="polite">
+                  <div className="score" aria-live="polite" aria-atomic="true">
                     {s.runs}
                     <em>/{s.wickets}</em> <small>{s.overs} ov</small>
                   </div>
@@ -378,7 +395,7 @@ function App() {
             </div>
             <div className="layout">
               <div className="left">
-                <nav>
+                <nav aria-label="Match sections">
                   {tabs.map((t, i) => {
                     const Icon = icons[i];
                     return (
@@ -468,6 +485,7 @@ function App() {
                         }}
                       >
                         <input
+                          disabled={busy}
                           name="message"
                           aria-label="Chat message"
                           required
@@ -533,7 +551,7 @@ function App() {
                       </button>
                     ))}
                   </div>
-                  <small>
+                  <small role="status">
                     {picked
                       ? "Locked in · " + picked + " runs"
                       : "10 pts for exact · 3 pts for adjacent"}
@@ -546,11 +564,16 @@ function App() {
                   </h2>
                   <p>From the current innings</p>
                   {["Who is the top scorer?", "Current run rate?"].map((q) => (
-                    <button className="prompt" key={q} onClick={() => ask(q)}>
+                    <button
+                      className="prompt"
+                      disabled={busy || listening}
+                      key={q}
+                      onClick={() => ask(q)}
+                    >
                       {q}
                     </button>
                   ))}
-                  <p role="status">{answer}</p>
+                  <p role="status">{listening ? "Listening…" : answer}</p>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -568,12 +591,25 @@ function App() {
                       <button
                         type="button"
                         aria-label="Voice question"
+                        disabled={listening || busy}
+                        aria-pressed={listening}
                         onClick={() => {
                           const r = new speech();
                           r.lang = "en-IN";
                           r.onresult = (e) => ask(e.results[0][0].transcript);
-                          r.onerror = () => E("Voice input unavailable");
-                          r.start();
+                          r.onend = () => setListening(false);
+                          r.onerror = () => {
+                            setListening(false);
+                            E(
+                              "Voice input unavailable. Type your question instead.",
+                            );
+                          };
+                          try {
+                            setListening(true);
+                            r.start();
+                          } catch {
+                            r.onerror();
+                          }
                         }}
                       >
                         <Mic />
@@ -589,7 +625,11 @@ function App() {
           </>
         )}
       </main>
-      <dialog ref={dialog}>
+      <dialog
+        ref={dialog}
+        aria-labelledby="account-title"
+        onClose={() => E("")}
+      >
         <button
           aria-label="Close"
           onClick={() => {
@@ -599,7 +639,7 @@ function App() {
         >
           <X />
         </button>
-        <h2>{signup ? "Create account" : "Sign in"}</h2>
+        <h2 id="account-title">{signup ? "Create account" : "Sign in"}</h2>
         <form onSubmit={account}>
           {signup && (
             <input
@@ -613,6 +653,7 @@ function App() {
           <input
             name="email"
             type="email"
+            autoComplete="username"
             placeholder="Email"
             aria-label="Email"
             required
@@ -620,6 +661,7 @@ function App() {
           <input
             name="password"
             type="password"
+            autoComplete={signup ? "new-password" : "current-password"}
             minLength="8"
             placeholder="Password · 8+ characters"
             aria-label="Password"
@@ -627,7 +669,7 @@ function App() {
           />
           <button disabled={busy}>{signup ? "Join" : "Sign in"}</button>
         </form>
-        <span role="alert">{error}</span>
+        <span role="alert">{dialog.current?.open ? error : ""}</span>
         <button
           onClick={() => {
             E("");

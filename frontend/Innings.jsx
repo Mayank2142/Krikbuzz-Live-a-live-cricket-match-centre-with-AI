@@ -94,7 +94,9 @@ function Batting({ s, a }) {
                   {active && i === s.strike ? " *" : ""}
                   <small>
                     {p.out
-                      ? "Out"
+                      ? p.dismissal
+                        ? "Out · " + p.dismissal.bowler + " · " + p.dismissal.at
+                        : "Out"
                       : active
                         ? "Batting"
                         : p.balls || i === s.strike || i === s.partner

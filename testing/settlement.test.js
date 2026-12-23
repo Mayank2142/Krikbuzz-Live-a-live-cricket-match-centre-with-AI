@@ -83,6 +83,23 @@ test("concurrent predictions lock on a wide and settle exactly once with extras"
     { $set: { times: Array(5).fill(Date.now() - 10001) } },
   );
   await reserve(fans[0]);
+  const score = start(2, 2);
+  await matches.updateOne(demo, { $set: { score, next: next(score) } });
+  await predict(fans[0], { ...guesses[0], innings: 2 });
+  await tick(true, "Wd");
+  await predict(fans[1], { ...guesses[1], innings: 2, over: 2 });
+  const win = await tick(true, "Nb");
+  assert.equal(win.score.ended, true);
+  assert.equal(win.score.legalBalls, 0);
+  assert.equal(
+    await bets.countDocuments({
+      innings: 2,
+      void: true,
+      settled: true,
+      points: 0,
+    }),
+    2,
+  );
 });
 
 test("full twenty overs, successful chase and next match have continuous windows", () => {

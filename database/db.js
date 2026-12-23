@@ -61,7 +61,7 @@ const atomic = (fn) =>
       writeConcern: { w: "majority" },
     }),
   );
-export async function tick(force = false) {
+export async function tick(force = false, event) {
   return atomic(async (opts) => {
     const m = await matches.findOneAndUpdate(
       { ...demo, ...(force ? {} : { due: { $lte: Date.now() } }) },
@@ -69,7 +69,7 @@ export async function tick(force = false) {
       opts,
     );
     if (!m) return;
-    const b = play(m.score, m.seq + 1);
+    const b = play(m.score, m.seq + 1, event);
     await balls.insertOne({ ...b }, opts);
     await matches.updateOne(
       demo,

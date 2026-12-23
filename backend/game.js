@@ -42,6 +42,13 @@ export function play(
     Math.floor(Math.random() * 14)
   ],
 ) {
+  if (
+    !Object.hasOwn(commentary, event) ||
+    !Number.isSafeInteger(seq) ||
+    seq < 1 ||
+    (typeof event === "string" && !["Wd", "Nb", "W"].includes(event))
+  )
+    throw new RangeError("Invalid delivery");
   const s = prev.ended
     ? start(prev.innings + 1, prev.innings % 2 ? prev.runs + 1 : null)
     : structuredClone(prev);
@@ -57,6 +64,10 @@ export function play(
   }
   s.freeHit = event === "Nb" || (event === "Wd" && !!s.freeHit);
   if (wicket) {
+    batter.dismissal = {
+      bowler: names[s.innings % 2][6 + ((over - 1) % 5)],
+      at: s.runs + "/" + (s.wickets + 1),
+    };
     batter.out = true;
     s.wickets++;
     if (s.wickets < 10) s.strike = s.wickets + 1;

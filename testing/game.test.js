@@ -32,3 +32,27 @@ test("prediction cutoffs", () => {
   );
   assert.equal(points("11+", 11), 10);
 });
+
+test("generated legal sequences reconcile totals across repeated games", () => {
+  let seed = 24,
+    s = start(),
+    seq = 0;
+  for (let i = 0; i < 5000; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const result = [0, 1, 2, 3, 4, 6, "W", "Wd", "Nb"][seed % 9];
+    const b = play(s, ++seq, result);
+    const base = s.ended ? start() : s;
+    assert.equal(b.score.runs, base.runs + b.runs);
+    assert.equal(b.score.legalBalls, base.legalBalls + Number(b.legal));
+    assert.equal(
+      b.score.batters.reduce((n, p) => n + p.balls, 0),
+      b.score.legalBalls,
+    );
+    assert.equal(b.score.wickets, b.score.batters.filter((p) => p.out).length);
+    if (!b.score.ended)
+      assert.equal(b.score.batters[b.score.strike].out, false);
+    s = b.score;
+  }
+  assert.throws(() => play(s, seq, 5));
+  assert.throws(() => play(s, -1, "W"));
+});

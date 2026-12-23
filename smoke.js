@@ -1,0 +1,32 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  channel: process.env.BROWSER_CHANNEL || "msedge",
+});
+try {
+  for (const width of [390, 1280]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    page.setDefaultTimeout(8000);
+    await page.goto(process.env.BASE_URL || "http://localhost:3000");
+    await page.locator("article").first().waitFor();
+    assert.equal(await page.evaluate(() => document.body.scrollWidth), width);
+    await page.getByText("Who is the top scorer?").click();
+    await page
+      .locator("aside [role=status]")
+      .filter({ hasText: /runs|scored/ })
+      .waitFor();
+    await page.getByText("Scorecard").click();
+    assert.equal(await page.locator("tbody tr").count(), 11);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await page.context().setOffline(true);
+    await page.reload();
+    await page.getByText("Scorecard").click();
+    assert.equal(await page.locator("tbody tr").count(), 11);
+    console.log(width, "live and offline passed");
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

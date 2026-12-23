@@ -28,3 +28,9 @@ docker build -t krikbuzz:local .
 Use npm run demo for local browser tests. The container requires an externally accessible replica set. The demo and tests use development dependencies excluded from the runtime image.
 
 
+
+## Live feed and notification checks
+
+With the demo running and Cloudflare configured, run npm run check:feed. It opens 50 WebSockets and a mobile Edge window. It verifies ordered deliveries, measures live ball latency after the first message, and compares a commentary update against HTTP replay and the rendered feed. Use BASE_URL to target a future deployed service and synchronize clocks before measuring remote latency.
+
+Run node smoke-push.js to close the test tab and exercise the installed service worker with a synthetic wicket. It intercepts the notification and click actions inside an isolated Edge context. This tests the service worker logic only. Verify actual background delivery separately on an opted-in device.

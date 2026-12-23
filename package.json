@@ -5,6 +5,8 @@
   "main": "backend/server.js",
   "scripts": {
     "test": "node --test",
+    "verify": "npm run build && npm test && node testing/fan-flow.js",
+    "verify:demo": "node testing/reconnect.js && node testing/smoke.js && node testing/smoke-push.js",
     "start": "node --env-file-if-exists=.env backend/server.js",
     "build": "vite build frontend --outDir ../dist --emptyOutDir",
     "demo": "node --env-file-if-exists=.env database/local.js",

@@ -14,6 +14,27 @@ npm run demo
 
 Open http://localhost:3000. The demo starts a single-node MongoDB replica set on loopback with WiredTiger files under .data. Reserve port 27177. Use a managed replica set with backups for production. Run npm test for isolated tests. Rebuild after changing the frontend.
 
+## Explore a match
+
+- Use **Live feed** to filter the latest 60 deliveries for wickets or boundaries. The header shows the pair at the crease, the most recent bowler, free hits, the chase equation and the result.
+- Open **Scorecard** for batting, boundary counts, strike rates, extras and bowling figures. Use the innings selector to revisit up to 12 completed innings. Older records without a bowler show a gap in coverage.
+- Open **Insights** and select an over to inspect its deliveries, then use **Follow live** to follow the newest over. During a chase, the chart plots both teams against legal balls. Its margin uses the last over completed by both teams. Scroll down for partnerships and fall of wickets.
+- Sign in and make a pick. **Leaderboard → My predictions** shows the last 12 picks, their actual totals when recorded and the points awarded. Correct picks earn 10 points, an adjacent bucket earns 3 and other misses earn 0. A shortened final over and unplayed overs are void. Lifetime points and accuracy counts exclude void picks.
+- Try **Ask the match** with “Who is on strike?”, “How many fours?”, “Powerplay score?”, “Last wicket?”, “Runs in over 3?” or “Required rate?”. Answers always refer to the live innings, including while viewing an archived scorecard.
+
+## Data and recovery
+
+| Endpoint under `/api/matches/demo` | Response |
+| --- | --- |
+| `GET /history` | The latest 12 completed innings in reverse order with the closing sequence, score and result |
+| `GET /innings/:innings` | Score, ordered compact deliveries through the same sequence and any completed summary. Unknown innings return 404 |
+| `GET /predictions/me` | Bearer-protected account totals and recent picks. Older settled picks may lack the actual over total |
+| `GET /summary` | Most recent saved innings summary, or a null latest value |
+
+The simulator stores a delivery, advances the score and settles predictions in a MongoDB transaction. Each match uses a continuous sequence across innings. The public leaderboard event carries a batched snapshot so each connected browser can apply the update without reloading standings. Private prediction history stays on the authenticated route.
+
+Use a single unsigned decimal integer for each cursor. HTTP replay accepts an inclusive `through` bound and an exclusive `since` bound. Invalid cursors return HTTP 400 or WebSocket close code 1008. The browser reconnects after nine seconds without a new delivery. Only contiguous sequences advance its cursor. The current scorecard and timeline can be read offline after they have loaded and browser storage is available. Earlier innings and the comparison with the previous innings need a connection.
+
 ## Production
 
 Copy .env.example to .env and supply MONGO_URI including a database name, PORT, and optionally REDIS_URL. Run npm start after building. Use the same replica set and Redis for both instances. Use TLS, restrict database access, proxy /ws upgrades, and enforce per-client connection and request limits at the ingress. Configure Express trusted proxies for the exact network topology before relying on IP rate limits behind a proxy. Never expose .env or the source directory as static files.
@@ -44,7 +65,7 @@ The integration test launches a fresh MongoDB replica set and Node server, check
 Offline mode retains a cached shell and scorecard after an online visit. Voice input depends on browser speech recognition. Bell notifications require permission and HTTPS or localhost. With VAPID credentials configured, signed-in fans can subscribe to background Web Push. Without them the bell uses page notifications.
 
 Before launch validate the live AI provider, failover, public latency and device permissions. See [deployment and scaling checks](DEPLOY.md). Ball history grows continuously. Size storage and monitor replay costs. Redis events for chat and commentary are transient. Reload history after a broker interruption. The simulator runs in the API process and needs an always-on host.
-With the demo running and Edge installed, run node testing/smoke.js for live and offline browser checks at 390 and 1280 pixels. Override BASE_URL and BROWSER_CHANNEL for other environments.
+With the demo running and Edge installed, run node testing/smoke.js for live and offline browser checks at 320, 390 and 1280 pixels. Override BASE_URL and BROWSER_CHANNEL for other environments.
 
 
 
@@ -55,13 +76,14 @@ With the demo running and Edge installed, run node testing/smoke.js for live and
 | [frontend](frontend/) | React entry point, CSS, HTML and public PWA assets |
 | [backend](backend/) | HTTP API, WebSocket hub, simulator, AI and push notifications |
 | [database](database/) | MongoDB connection, indexes, transactions and local replica set launcher |
+| [shared](shared/) | Shared over, partnership, bowling and result calculations |
 | [testing](testing/) | Unit and contract tests, live AI checks, browser tests and load probes |
 
 Run npm commands from the repository root. The local database stays in the ignored .data directory. Vite writes the browser build to dist for Express and Docker.
 
 ## Requirement checks
 
-Run npm run build first. The commands below distinguish local tests from checks that require accounts or a deployed origin.
+Run `npm run verify` for a build, the isolated test suite and the browser fan flow. This requires Edge or a Chromium channel selected with BROWSER_CHANNEL. With the local demo running, use `npm run verify:demo` to check replay, responsive views, offline access and simulated notifications. The separate AI and feed checks use the configured provider.
 
 | Area | Command | Coverage |
 | --- | --- | --- |
@@ -69,7 +91,7 @@ Run npm run build first. The commands below distinguish local tests from checks 
 | M3 | node testing/reconnect.js | Disconnect, compare replay with HTTP history, then verify two live deliveries and the three-second interval |
 | M5–M6, G2 | npm run check:ai | Live moderation, question scope, generated commentary for nine outcomes and an innings headline with three computed highlights |
 | M3, M6 | npm run check:feed | 50 WebSockets, AI updates, history and mobile rendering |
-| M7 | node testing/fan-flow.js | Two isolated browser sessions, keyboard sign-up, predictions, leaderboard, chat and simulated speech input |
+| M7 | node testing/fan-flow.js | Keyboard sign-up, account history, chat, chart selection, simulated speech, silent socket stalls and denied cache writes |
 | G1 | node testing/scale.js | Two local API instances against a dedicated Redis test service as described in DEPLOY.md |
 | Bonus | node testing/smoke.js and node testing/smoke-push.js | Online and offline scorecard plus simulated service worker notification handling |
 

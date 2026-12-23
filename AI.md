@@ -20,7 +20,7 @@ The server uses @cf/meta/llama-3.3-70b-instruct-fp8-fast via the [chat completio
 
 The app limits new model calls per process per UTC day to 210 commentary requests, 20 headlines, 150 question classifications and 220 moderation checks. Restarts reset these counters. They do not enforce an account-wide spending limit. Check Cloudflare usage, especially with other applications on the same account.
 
-Identical batter and delivery facts reuse a commentary line. Headlines reuse team and outcome. Each question can reuse a classification, but the answer uses the current score. Repeated questions and classifications stay in process memory until reset. Chat, questions and match facts go to Cloudflare when enabled. The model cache excludes chat.
+Identical batter and delivery facts reuse a commentary line. The AI selects an innings headline from phrases built from the verified team and outcome. Invalid headlines fall back to a computed title. The summary source indicates ai or template. Stored scores supply all three highlights. Detailed questions about overs, partnerships, extras, dismissals or boundaries use the same delivery cursor as the score. Inconsistent totals cause a refusal. General questions can reuse a classification. Each answer uses fresh match data. Repeated questions and classifications stay in process memory until reset. Chat, questions and match facts go to Cloudflare when enabled. The model cache excludes chat.
 
 When limits are reached or the provider fails, the live feed retains immediate template commentary and Q&A uses local patterns. Configured chat fails closed with HTTP 503 if moderation cannot run. Quota errors pause outbound calls for at least a minute. Offline tests use mocked responses and do not certify live model quality.
 

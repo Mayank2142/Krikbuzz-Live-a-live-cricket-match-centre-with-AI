@@ -1,3 +1,4 @@
+import { analyse, situation } from "../shared/stats.js";
 import { detailAnswer } from "./details.js";
 import { facts } from "./game.js";
 const { CF_ACCOUNT_ID, CF_API_TOKEN } = process.env;
@@ -237,7 +238,7 @@ export function validLine(line, b) {
     ].includes(phrase),
   );
 }
-export async function enrich(b, save) {
+export async function enrich(b, save, deliveries) {
   const { batter, result, score: s } = b;
   const line = await model(
     "You are a cricket commentator. Report this ball in one natural sentence. Use the supplied result verbatim. Examples: Dot ball for Dev. A single for Dev. Two runs for Dev! Four for Dev! Dev is out! Wide, one extra for the team. No-ball, one extra for the team. Never invent a name, shot or score.",
@@ -247,6 +248,21 @@ export async function enrich(b, save) {
     await save({ commentary: line, commentarySource: "ai" });
   if (s.ended) {
     const highlights = [facts(s).score, facts(s).top, facts(s).rate];
+    if (deliveries?.length) {
+      const a = analyse(deliveries);
+      const peak = a.overs.reduce((x, y) => (x.runs >= y.runs ? x : y));
+      if (a.runs === s.runs && a.legal === s.legalBalls) {
+        highlights[0] = situation(s);
+        highlights[2] =
+          "Most productive over · " +
+          peak.number +
+          " (" +
+          peak.runs +
+          " runs). Highest partnership · " +
+          Math.max(a.partnership, ...a.falls.map((f) => f.standRuns)) +
+          " runs.";
+      }
+    }
     const outcome =
       s.target && s.runs >= s.target
         ? "target reached"

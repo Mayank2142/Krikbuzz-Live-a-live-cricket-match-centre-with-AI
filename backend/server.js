@@ -2,6 +2,7 @@ import { compact, situation } from "../shared/stats.js";
 import { sequence } from "./sequence.js";
 import { standings, personal } from "./ranking.js";
 import { moderationRoutes } from "./moderation.js";
+import { statsRoutes, compare } from "./results.js";
 import express from "express";
 import helmet from "helmet";
 import { limit } from "./limits.js";
@@ -79,6 +80,7 @@ app.get("/api/matches", async (req, res) => {
   res.json([{ id: "demo", name: "India vs Australia", seq, score, next }]);
 });
 const api = express.Router();
+statsRoutes(api);
 pushRoutes(api, auth);
 moderationRoutes(app, api, emit);
 app.use("/api/matches/demo", api);
@@ -278,7 +280,9 @@ api.post("/ask", limit("ask", 40), async (req, res) => {
   const { score, seq } = chosen;
   res.json({
     innings: score.innings,
-    answer: await answer(q, score, () => deliveriesThrough(score.innings, seq)),
+    answer:
+      (await compare(q, score, seq)) ??
+      (await answer(q, score, () => deliveriesThrough(score.innings, seq))),
     seq,
   });
 });

@@ -135,6 +135,10 @@ test(
     });
     assert.match(answer.answer, /partnership/);
     assert.ok(answer.seq >= m.seq);
+    assert.ok((await api(match + "stats")).stats.legal >= 0);
+    assert.deepEqual((await api(match + "results")).results, []);
+    await api(match + "results?before=-1", undefined, 400);
+    await api(match + "ask", { innings: 500, question: "Score?" }, 404);
     const bet = { ...m.next, bucket: "6-10" };
     await api(match + "predictions", { ...bet, bucket: "bad" }, 400);
     await api(match + "predictions", bet);

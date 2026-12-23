@@ -407,6 +407,14 @@ export function Innings({ api, timeline, b, insights }) {
           </option>
         ))}
       </select>
+      {selected > 0 && data?.summary && (
+        <details>
+          <summary>{data.summary.title}</summary>
+          {data.summary.highlights.map((h, i) => (
+            <p key={i}>{h}</p>
+          ))}
+        </details>
+      )}
       {error && <p role="alert">{error}</p>}
       {s && (
         <>

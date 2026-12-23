@@ -35,7 +35,7 @@ jobs:
           npm run verify:demo
           npm run test:accessibility
   redis:
-    if: github.event_name == 'workflow_dispatch' && github.event.repository.private == false
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:

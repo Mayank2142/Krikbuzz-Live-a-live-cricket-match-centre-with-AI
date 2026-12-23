@@ -97,4 +97,4 @@ Timing depends on local contention. These are short local runs. Public latency, 
 - For HTTP 429, wait for Retry-After. A moderation outage returns 503 so the client can retry its draft. Live AI checks require configured credentials and consume provider allowance.
 - For a missing offline view, visit the application online and wait for the service worker to install. Storage restrictions may prevent offline retention.
 - For an unavailable local replica set, check port 27177 and the MongoDB binary download. Preserve the existing .data directory.
-- The automated workflow runs on public repositories without provider credentials. The optional Redis job runs on manual dispatch. Hosted configuration, backup drills and long-term archival are outside this round.
+- The automated workflow runs on public repositories without provider credentials. The Redis job runs on main pushes, pull requests and manual dispatches. It checks all five accepted messages on both instances, rejects a sixth across replicas and replays a cursor on the peer before live delivery. Hosted configuration, backup drills and long-term archival are outside this round.

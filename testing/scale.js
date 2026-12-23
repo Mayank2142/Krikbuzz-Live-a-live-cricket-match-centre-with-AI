@@ -60,11 +60,12 @@ try {
       );
       sockets.push(ws);
       ws.balls = [];
+      ws.chat = [];
       ws.on("message", (raw) => {
         const m = JSON.parse(raw);
         if (m.type === "ball")
           ws.balls.push({ seq: m.seq, time: m.time, received: Date.now() });
-        if (m.type === "chat") ws.chat = m.text;
+        if (m.type === "chat") ws.chat.push(m.text);
       });
       await once(ws, "open", { signal: AbortSignal.timeout(10000) });
     }),
@@ -75,17 +76,30 @@ try {
       email: "scale@example.org",
       password: "TestAccount42",
     });
-    await request(
-      urls[0],
-      "matches/demo/chat",
-      { text: "Across replicas" },
-      token,
+    // Both servers must enforce the same rolling limit for this fan.
+    for (let i = 1; i <= 5; i++)
+      await request(
+        urls[i % 2],
+        "matches/demo/chat",
+        { text: i === 5 ? "Across replicas" : "Match update " + i },
+        token,
+      );
+    await assert.rejects(
+      request(urls[0], "matches/demo/chat", { text: "Sixth" }, token),
+      { message: "429" },
     );
   }
   for (let i = 0; i < 160 && sockets.some((w) => w.balls.length < 5); i++)
     await sleep(100);
   for (const ws of sockets) {
-    if (mongo) assert.equal(ws.chat, "Across replicas");
+    if (mongo)
+      assert.deepEqual(ws.chat.sort(), [
+        "Across replicas",
+        "Match update 1",
+        "Match update 2",
+        "Match update 3",
+        "Match update 4",
+      ]);
     assert.deepEqual(
       ws.balls.map((x) => x.seq),
       ws.balls.map((_, i) => seq + i + 1),
@@ -116,6 +130,26 @@ try {
     Math.max(...delays) < 1000 && Math.min(...delays) >= 0,
     "Check clock sync and delivery latency",
   );
+  if (mongo) {
+    // Simulate losing the first server after ball two, then replay on its peer.
+    const cursor = sockets[0].balls[1].seq;
+    sockets[0].terminate();
+    const peer = new WebSocket(
+      urls[1].replace(/^http/, "ws") + "/ws?matchId=demo&since=" + cursor,
+    );
+    sockets.push(peer);
+    const seen = [];
+    peer.on("message", (raw) => {
+      const data = JSON.parse(raw);
+      if (data.type === "ball") seen.push(data.seq);
+    });
+    await once(peer, "open", { signal: AbortSignal.timeout(5000) });
+    const last = sockets[1].balls.at(-1).seq;
+    for (let i = 0; i < 100 && !(seen.at(-1) > last); i++) await sleep(50);
+    assert.ok(seen.at(-1) > last, "Replay must transition to live delivery");
+    assert.deepEqual(seen, seen.map((_, i) => cursor + i + 1));
+    console.log("Cross-instance rate limit and ordered replay passed");
+  }
 } finally {
   sockets.forEach((w) => w.terminate());
   servers.forEach((s) => s.kill());

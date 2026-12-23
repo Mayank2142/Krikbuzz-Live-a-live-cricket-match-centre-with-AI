@@ -1,7 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { limit } from "./limits.js";
-import { users, sessions, check } from "../database/db.js";
+import { client, users, sessions, check } from "../database/db.js";
 import { valid } from "../shared/validation.js";
 export async function auth(req, res, next) {
   const token = req.headers.authorization?.match(
@@ -90,7 +90,15 @@ export function mountAuth(app) {
     });
   });
   app.post("/api/auth/logout-all", auth, async (req, res) => {
-    await sessions.deleteMany({ user: req.user._id });
+    await client.withSession((session) =>
+      session.withTransaction(async () => {
+        await sessions.deleteMany({ user: req.user._id }, { session });
+        await client
+          .db()
+          .collection("push")
+          .deleteMany({ user: req.user._id }, { session });
+      }),
+    );
     res.json({ ok: true });
   });
   app.post("/api/auth/logout", auth, async (req, res) => {

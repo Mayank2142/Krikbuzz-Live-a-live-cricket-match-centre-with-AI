@@ -86,7 +86,11 @@ try {
   await button("Live feed").click();
   await button("Wickets").click();
   assert.equal(await page.locator("article .chip:not(.cW)").count(), 0);
-  await button("Sign out").click();
+  await page.locator(".settings summary").click();
+  await page.getByText(/This session/).waitFor();
+  await page.getByLabel("Appearance").selectOption("dark");
+  await page.locator("html[data-theme=dark]").waitFor();
+  await button("Sign out everywhere").click();
   await button("Sign in").waitFor();
   assert.deepEqual(errors, []);
   const stalled = await browser.newPage();

@@ -297,7 +297,19 @@ api.post("/chat", auth, async (req, res) => {
   };
   message.author = author;
   const record = clientId ? { ...message, clientId } : message;
-  const saved = await chat.insertOne(record);
+  let saved;
+  try {
+    saved = await chat.insertOne(record);
+  } catch (err) {
+    if (err.code !== 11000 || !clientId) throw err;
+    const retry = await chat.findOne({ author, clientId });
+    check(
+      retry && !retry.hidden && retry.text === text.trim(),
+      409,
+      "Message id already used",
+    );
+    return res.json(retry);
+  }
   message._id = saved.insertedId;
   emit(message);
   res.json(message);
@@ -327,7 +339,8 @@ async function advance(force) {
   if (!b) return;
   emit(b);
   notify(b).catch(() => console.warn("Push dispatch failed"));
-  if (b.complete || b.score.ended) refreshBoard();
+  if (b.complete || b.score.ended || (b.over === 1 && b.score.legalBalls <= 1))
+    refreshBoard();
   void drain();
   return b;
 }

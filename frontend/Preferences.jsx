@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { api, read, cache } from "./client.js";
-export function Preferences({ user, logout, action, b }) {
+export function Preferences({ user, logout, action, b, unsubscribe }) {
   const [theme, setTheme] = useState(read("theme") || "system");
   const [open, setOpen] = useState(false),
     [devices, setDevices] = useState([]),
@@ -64,6 +64,7 @@ export function Preferences({ user, logout, action, b }) {
           <button
             onClick={() =>
               action(async () => {
+                await unsubscribe().catch(() => {});
                 await api("/api/auth/logout-all", {});
                 logout();
               })

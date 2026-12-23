@@ -21,6 +21,20 @@ export function read(k) {
     if (k === "session" && !value?.token) return null;
     if (k === "lastSummary" && !Array.isArray(value?.summary?.highlights))
       return null;
+    if (
+      k === "history" &&
+      !value.every((h) => h && Number.isSafeInteger(h.innings))
+    )
+      return null;
+    if (k === "theme" && !["dark", "light", "system"].includes(value))
+      return "system";
+    if (
+      k === "timeline" &&
+      !value.deliveries.every(
+        (x) => x && Number.isSafeInteger(x.seq) && x.over >= 1 && x.over <= 20,
+      )
+    )
+      return null;
     return value;
   } catch {
     return null;

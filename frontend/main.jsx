@@ -156,6 +156,9 @@ function App() {
         const [m] = await api("/api/matches");
         if (closed) return;
         if (last.current > m.seq) {
+          boardVersion = -1;
+          setGameBoard([]);
+          B([]);
           last.current = 0;
           setLastSummary(null);
           F([]);
@@ -182,7 +185,9 @@ function App() {
           watchdog = setTimeout(reconnect, 9000);
         }
         arm();
+        const removed = new Set();
         socket.onopen = () => {
+          C([]);
           arm();
           delay = 500;
           S(last.current < m.seq ? "Catching up" : "Live");
@@ -214,7 +219,10 @@ function App() {
             .then(({ latest }) => keepSummary(latest))
             .catch(() => {});
           api("chat")
-            .then((x) => addChat(x.messages))
+            .then((x) => {
+              if (socket === current)
+                addChat(x.messages.filter((m) => !removed.has(m._id)));
+            })
             .catch((e) => E(e.message));
         };
         socket.onclose = retry;
@@ -236,9 +244,10 @@ function App() {
                   tag: "demo-" + x.seq,
                 }),
               );
-          } else if (x.type === "removed")
+          } else if (x.type === "removed") {
+            removed.add(x.id);
             C((old) => old.filter((m) => m._id !== x.id));
-          else if (x.type === "chat") addChat([x]);
+          } else if (x.type === "chat" && !removed.has(x._id)) addChat([x]);
           else if (x.type === "leaderboard") {
             if (x.version < boardVersion) return;
             boardVersion = x.version ?? boardVersion;
@@ -468,7 +477,13 @@ function App() {
           <h1>India vs Australia</h1>
           <span className="meta">T20 · Demo match</span>
         </div>
-        <Preferences b={b} user={user} logout={logout} action={action} />
+        <Preferences
+          unsubscribe={unsubscribe}
+          b={b}
+          user={user}
+          logout={logout}
+          action={action}
+        />
         {s && <MiniScore s={s} status={status} />}
         {!s ? (
           <section className="skeleton" role="status">

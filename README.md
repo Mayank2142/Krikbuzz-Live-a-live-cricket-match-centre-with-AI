@@ -2,9 +2,13 @@
 
 A simulated India–Australia T20 match centre built with React, Node.js, Express, WebSockets and MongoDB. See [the phased architecture and release plan](PLAN.md).
 
+[Engineering guide and API reference](docs/ENGINEERING.md) · [Postman collection](docs/Krikbuzz.postman_collection.json) · [Mobile insights](docs/insights.png)
+
+![Krikbuzz scorecard](docs/scorecard.png)
+
 ## Local demo
 
-Use Node 22.16+ and npm. The first install downloads a real MongoDB binary for development and tests. Allow space for the download and database.
+Use Node 22.18+ and npm. The first install downloads a real MongoDB binary for development and tests. Allow space for the download and database.
 
 ```sh
 npm ci
@@ -20,7 +24,7 @@ Open http://localhost:3000. The demo starts a single-node MongoDB replica set on
 - Open **Scorecard** for batting, boundary counts, strike rates, extras and bowling figures. Use the innings selector to revisit up to 12 completed innings. Older records without a bowler show a gap in coverage.
 - Open **Insights** and select an over to inspect its deliveries, then use **Follow live** to follow the newest over. During a chase, the chart plots both teams against legal balls. Its margin uses the last over completed by both teams. Scroll down for partnerships and fall of wickets.
 - Sign in and make a pick. **Leaderboard → My predictions** shows the last 12 picks, their actual totals when recorded and the points awarded. Correct picks earn 10 points, an adjacent bucket earns 3 and other misses earn 0. A shortened final over and unplayed overs are void. Lifetime points and accuracy counts exclude void picks.
-- Try **Ask the match** with “Who is on strike?”, “How many fours?”, “Powerplay score?”, “Last wicket?”, “Runs in over 3?” or “Required rate?”. Answers always refer to the live innings, including while viewing an archived scorecard.
+- Try **Ask the match** with “Who is on strike?”, “How many fours?”, “Powerplay score?”, “Last wicket?”, “Runs in over 3?” or “Required rate?”. Use the question selector to ask about a specific recorded innings. The default is live.
 
 ## Data and recovery
 

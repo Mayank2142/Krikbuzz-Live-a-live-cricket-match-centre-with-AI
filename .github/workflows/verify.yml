@@ -1,0 +1,51 @@
+name: Krikbuzz checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: krikbuzz-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BROWSER_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+      - run: npm ci
+      - run: npm run lint && npm run typecheck
+      - run: npm run verify
+      - run: npm run test:coverage
+      - name: Browser checks with synthetic data
+        run: |
+          npm run demo > /tmp/krikbuzz.log 2>&1 &
+          demo_pid=$!
+          trap 'kill $demo_pid || true' EXIT
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 2 http://localhost:3000/api/ready
+          npm run verify:demo
+          npm run test:accessibility
+  redis:
+    if: github.event_name == 'workflow_dispatch' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["16379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+      - run: npm ci && npm run test:scale

@@ -1,0 +1,93 @@
+# Krikbuzz Live engineering guide
+
+## Local verification
+
+Use Node 22.18 or later in the Node 22 line, npm, and Edge. Run `npm ci`, `npm run verify`, then `npm run demo`. The first run downloads a MongoDB binary. Set BROWSER_CHANNEL to chrome to use Chrome. With the demo running, use `npm run verify:demo` and `npm run test:accessibility`. Never point the test harness at a production database.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser -->|REST| API
+  Browser <-->|WS| Hub
+  API --> MongoDB
+  Tick[Simulator] -->|transaction| MongoDB
+  Tick --> Hub
+  Worker[AI worker] <-->|leased jobs| MongoDB
+  Worker -->|validated updates| Hub
+  Worker <--> Cloudflare
+  Hub <--> Redis
+  Redis <--> Peer[Second instance]
+  Browser --> Cache[Offline shell and current score]
+```
+
+```mermaid
+erDiagram
+  USERS ||--o{ SESSIONS : owns
+  USERS ||--o{ PREDICTIONS : submits
+  USERS ||--o{ CHAT : writes
+  USERS ||--o{ PUSH : subscribes
+  CHAT ||--o{ REPORTS : receives
+  REPORTS ||--o{ MODERATION_ACTIONS : resolves
+  MATCHES ||--o{ BALLS : sequences
+  MATCHES ||--o{ PREDICTIONS : settles
+  MATCHES ||--o{ MATCH_RESULTS : completes
+  BALLS ||--o| AI_JOBS : queues
+```
+
+The simulator claims a due match with a conditional update. Match state, delivery, job, final result and any prediction settlements commit together. The shared match document serializes picks against first deliveries. Ball IDs remain continuous across game boundaries. Timings use legal balls, with one extra on a wide or no-ball. No-balls protect the next legal delivery. The simulator has no byes, rain adjustment or super over. A tied chase remains a tie.
+
+The first start indexes the result collection and copies existing completed second innings once. A schema migration marker prevents repeat scans. Existing deliveries remain intact. Older records may lack dismissal, bowler or actual prediction totals. Use the isolated test fixtures for development accounts and repeatable matches.
+
+## HTTP and WebSocket reference
+
+Import [the Postman collection](Krikbuzz.postman_collection.json) into a private workspace. Supply a unique test email and password locally. Clear tokens and passwords before exporting. The collection assumes the local demo. A signup always creates a fan. Admin privileges require a verified role change as documented in the README.
+
+All match paths below follow `/api/matches/demo`. The standard endpoints and bearer authentication are described in the [README](../README.md).
+
+| Request | Behavior |
+| --- | --- |
+| GET /api/auth/me and /api/auth/sessions | Current profile and active session expiries. Session credentials are excluded |
+| POST /api/auth/logout-all | Revoke every session and background subscription for the account |
+| GET /stats | Current innings statistics and snapshot sequence |
+| GET /results?before=100 | Up to 12 completed games before that innings number, newest first. Omit before for the latest |
+| GET /leaderboard?scope=game | Top 100 in the current game. Default scope covers the whole demo |
+| GET /leaderboard/me | Private lifetime rank, exact percentage, streaks and recent picks |
+| POST /chat | Send text and an optional unique clientId of 8–64 alphanumeric, dash or underscore characters. Reuse it on retry |
+| POST /chat/:id/report | Authenticated report, deduplicated per reporter |
+| POST /ask | Send question and optional numeric innings. Returns answer, innings and seq |
+| GET /api/admin/overview | Per-instance connections, last fan-out delay, tick age, Redis and AI counters |
+| GET /api/admin/reports | First 50 unresolved reports |
+| POST /api/admin/reports/:id/resolve | Admin sends action hide or dismiss and optional reason |
+| GET /push/key, POST /push, DELETE /push | Read VAPID public key, register browser subscription or unregister endpoint |
+
+Connect with `/ws?matchId=demo&since=0`. On a ball, advance the stored cursor only after applying a contiguous sequence. Reconnect on a gap. Use update messages to patch commentary or summary at that sequence. Chat messages deduplicate by _id. A removed event hides the matching message. Leaderboard snapshots include version, gameBoard and leaderboard. A resync event requests a reconnect and refresh of chat and standings. Redis carries transient updates. The hub polls persistent deliveries for missed balls.
+
+## Local evidence
+
+| Check | Result |
+| --- | --- |
+| Full isolated test run | 27 passed, including the 50-client contract test |
+| Scoring coverage | 100% branches in backend/game.js and shared/stats.js for the targeted run |
+| Browser checks | Five views at eight widths from 320 to 1440 pixels. axe WCAG A/AA scan at 390 dark and 1280 light |
+| Replay | Three missed deliveries replayed before two live deliveries, maximum gap 2315 ms |
+| AI | Nine live Cloudflare delivery types, grounded answers, safety checks and summary selection |
+| PWA | Offline reload at 320, 390 and 1280 pixels, simulated voice input and simulated closed-tab push |
+
+For the local Redis test start a disposable Redis 7 service bound to 127.0.0.1 port 16379, unset BASE_URL and run `npm run test:scale`. CLIENTS accepts 50, 100 or 250. The harness starts two Node instances with temporary MongoDB storage, checks cross-instance chat and compares the first five contiguous deliveries per client. Latency excludes the first delivery to avoid counting initial replay.
+
+| Clients | Samples | p50 | p95 | p99 | Max |
+| --- | --- | --- | --- | --- | --- |
+| 50 | 200 | 79 ms | 200 ms | 200 ms | 201 ms |
+| 100 | 400 | 19 ms | 40 ms | 41 ms | 41 ms |
+| 250 | 1000 | 51 ms | 196 ms | 200 ms | 201 ms |
+
+Timing depends on local contention. These are short local runs. Public latency, real device microphone input and real background push receipt remain unverified.
+
+## Troubleshooting
+
+- For a stale score, inspect /api/ready, the latest sequence and the browser connection badge. Inspect the admin overview for old ticks, queued jobs or a reconnecting broker.
+- For HTTP 429, wait for Retry-After. A moderation outage returns 503 so the client can retry its draft. Live AI checks require configured credentials and consume provider allowance.
+- For a missing offline view, visit the application online and wait for the service worker to install. Storage restrictions may prevent offline retention.
+- For an unavailable local replica set, check port 27177 and the MongoDB binary download. Preserve the existing .data directory.
+- The automated workflow runs on public repositories without provider credentials. The optional Redis job runs on manual dispatch. Hosted configuration, backup drills and long-term archival are outside this round.

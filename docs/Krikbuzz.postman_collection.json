@@ -1,0 +1,521 @@
+{
+  "info": {
+    "name": "Krikbuzz Live",
+    "description": "Run locally. Choose a fresh account email and set the password variable locally. Run Match before predicting. Clear the token collection variable before exporting.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base", "value": "http://localhost:3000/api" },
+    { "key": "email", "value": "fan@example.test" },
+    { "key": "password", "value": "" },
+    { "key": "since", "value": "0" },
+    { "key": "innings", "value": "1" },
+    { "key": "over", "value": "1" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "url": "{{base}}/health",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Signup",
+      "request": {
+        "url": "{{base}}/auth/signup",
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{email}}\",\"password\":\"{{password}}\",\"name\":\"Fan\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login",
+      "request": {
+        "url": "{{base}}/auth/login",
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{email}}\",\"password\":\"{{password}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sessions",
+      "request": {
+        "url": "{{base}}/auth/sessions",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profile",
+      "request": {
+        "url": "{{base}}/auth/me",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Match",
+      "request": {
+        "url": "{{base}}/matches",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Balls",
+      "request": {
+        "url": "{{base}}/matches/demo/balls?since={{since}}",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "History",
+      "request": {
+        "url": "{{base}}/matches/demo/history",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Results",
+      "request": {
+        "url": "{{base}}/matches/demo/results",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stats",
+      "request": {
+        "url": "{{base}}/matches/demo/stats",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Predict",
+      "request": {
+        "url": "{{base}}/matches/demo/predictions",
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"innings\":{{innings}},\"over\":{{over}},\"bucket\":\"6-10\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Predictions",
+      "request": {
+        "url": "{{base}}/matches/demo/predictions/me",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Leaderboard",
+      "request": {
+        "url": "{{base}}/matches/demo/leaderboard",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rank",
+      "request": {
+        "url": "{{base}}/matches/demo/leaderboard/me",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Chat",
+      "request": {
+        "url": "{{base}}/matches/demo/chat",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Send",
+      "request": {
+        "url": "{{base}}/matches/demo/chat",
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"text\":\"Great game!\"}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ask",
+      "request": {
+        "url": "{{base}}/matches/demo/ask",
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"question\":\"Who is the top scorer?\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Summary",
+      "request": {
+        "url": "{{base}}/matches/demo/summary",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Metrics",
+      "request": {
+        "url": "{{base}}/admin/overview",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "request": {
+        "url": "{{base}}/admin/reports",
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Simulate (admin)",
+      "request": {
+        "url": "{{base}}/matches/demo/simulate",
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Logout",
+      "request": {
+        "url": "{{base}}/auth/logout",
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===200){ const x=pm.response.json(); if(x.token)pm.collectionVariables.set(\"token\",x.token);if(x[0]?.next){for(const key of [\"innings\",\"over\"])pm.collectionVariables.set(key,x[0].next[key])}}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

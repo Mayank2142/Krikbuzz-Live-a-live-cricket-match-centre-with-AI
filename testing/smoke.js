@@ -15,15 +15,15 @@ try {
       .locator("aside [role=status]")
       .filter({ hasText: /runs|scored/ })
       .waitFor();
-    await page.getByText("Scorecard").click();
-    assert.equal(await page.locator("tbody tr").count(), 11);
+    await page.getByRole("button", { name: "Scorecard", exact: true }).click();
+    assert.equal(await page.locator(".batting tbody tr").count(), 11);
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
     });
     await page.context().setOffline(true);
     await page.reload();
-    await page.getByText("Scorecard").click();
-    assert.equal(await page.locator("tbody tr").count(), 11);
+    await page.getByRole("button", { name: "Scorecard", exact: true }).click();
+    assert.equal(await page.locator(".batting tbody tr").count(), 11);
     console.log(width, "live and offline passed");
     await page.close();
   }

@@ -14,10 +14,11 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { Innings, useTimeline } from "./Innings.jsx";
 import "./style.css";
 const root = "/api/matches/demo/";
-const tabs = ["Live feed", "Scorecard", "Fan chat", "Leaderboard"];
-const icons = [Radio, ChartNoAxesColumn, MessagesSquare, Trophy];
+const tabs = ["Live feed", "Scorecard", "Fan chat", "Leaderboard", "Insights"];
+const icons = [Radio, ChartNoAxesColumn, MessagesSquare, Trophy, Activity];
 function read(k) {
   try {
     return JSON.parse(localStorage.getItem(k) || "null");
@@ -47,6 +48,7 @@ function Chip({ b }) {
 function App() {
   const [feed, F] = useState(read("feed") || []),
     [status, S] = useState("Connecting"),
+    [filter, setFilter] = useState("All"),
     [tab, T] = useState(0),
     [chat, C] = useState([]),
     [board, B] = useState([]),
@@ -63,6 +65,12 @@ function App() {
   const dialog = useRef(),
     alertRef = useRef(false),
     last = useRef(feed[0]?.seq || 0);
+  const timeline = useTimeline(feed, status, api, read);
+  const visible = feed.filter(
+    (x) =>
+      filter === "All" ||
+      (filter === "Wickets" ? x.wicket : [4, 6].includes(x.result)),
+  );
   const b = feed[0],
     s = b?.score,
     n = b?.next,
@@ -429,54 +437,46 @@ function App() {
                           ))}
                         </details>
                       )}
-                      {feed.map((x) => (
-                        <article key={x.seq}>
+                      <div
+                        className="filters"
+                        role="group"
+                        aria-label="Filter deliveries"
+                      >
+                        {["All", "Boundaries", "Wickets"].map((f) => (
+                          <button
+                            key={f}
+                            aria-pressed={filter === f}
+                            onClick={() => setFilter(f)}
+                          >
+                            {f}
+                          </button>
+                        ))}
+                      </div>
+                      {!visible.length && (
+                        <p>No matching deliveries in the recent feed.</p>
+                      )}
+                      {visible.map((x) => (
+                        <article data-seq={x.seq} key={x.seq}>
                           <b>{x.score.overs}</b>
                           <Chip b={x} />
-                          <div>{x.commentary}</div>
+                          <div>
+                            <small className="matchup">
+                              {x.score.team} · {x.bowler && x.bowler + " to "}
+                              {x.batter}
+                            </small>
+                            <div>{x.commentary}</div>
+                          </div>
                         </article>
                       ))}
                     </>
                   )}
-                  {tab === 1 && (
-                    <>
-                      <h2>{s.team} batting</h2>
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Batter</th>
-                            <th>Runs</th>
-                            <th>Balls</th>
-                            <th>SR</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {s.batters.map((a, i) => (
-                            <tr key={a.name}>
-                              <td>
-                                {a.name}
-                                {a.out
-                                  ? " · out"
-                                  : i === s.strike
-                                    ? " *"
-                                    : i === s.partner
-                                      ? " · in"
-                                      : ""}
-                              </td>
-                              <td>{a.runs}</td>
-                              <td>{a.balls}</td>
-                              <td>
-                                {a.balls
-                                  ? ((100 * a.runs) / a.balls).toFixed(1)
-                                  : "–"}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      Extras ·{" "}
-                      {s.runs - s.batters.reduce((sum, a) => sum + a.runs, 0)}
-                    </>
+                  {(tab === 1 || tab === 4) && (
+                    <Innings
+                      api={api}
+                      timeline={timeline}
+                      b={b}
+                      insights={tab === 4}
+                    />
                   )}
                   {tab === 2 && (
                     <>

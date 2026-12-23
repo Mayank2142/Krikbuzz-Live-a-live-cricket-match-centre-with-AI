@@ -71,6 +71,17 @@ try {
   await button("Voice question").click();
   await page.getByText(/Current run rate is/).waitFor();
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 360);
+  await button("Insights").click();
+  const bar = page.locator(".bars button").first();
+  await bar.click();
+  await page.locator(".detail .chip").first().waitFor();
+  assert.equal(await page.evaluate(() => document.body.scrollWidth), 360);
+  await button("Scorecard").click();
+  await page.locator(".batting tbody tr").first().waitFor();
+  assert.equal(await page.locator(".batting tbody tr").count(), 11);
+  await button("Live feed").click();
+  await button("Wickets").click();
+  assert.equal(await page.locator("article .chip:not(.cW)").count(), 0);
   await button("Sign out").click();
   await button("Sign in").waitFor();
   assert.deepEqual(errors, []);

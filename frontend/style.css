@@ -506,3 +506,160 @@ dialog input {
     min-height: 44px;
   }
 }
+
+.filters,
+.events,
+.detail .row,
+.fall {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.filters {
+  margin: 12px 0;
+  font-size: 13px;
+}
+.filters button {
+  border-radius: 20px;
+  padding: 6px 12px;
+  background: #eff4f1;
+}
+.filters [aria-pressed="true"] {
+  color: white;
+  background: #036750;
+}
+.matchup,
+.innings th small,
+.fall small {
+  display: block;
+  color: #526c68;
+  font-weight: 500;
+}
+.innings select {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  border: 1px solid #c7dbd3;
+  border-radius: 9px;
+  padding: 10px;
+  background: white;
+}
+.innings h3 {
+  font-size: 16px;
+  margin: 20px 0 4px;
+}
+.innings table,
+.figures,
+.detail,
+.bars {
+  font-variant-numeric: tabular-nums;
+}
+.at-crease {
+  background: #eff9f4;
+  color: #00654e;
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  text-align: center;
+  color: #47635c;
+  font-size: 13px;
+  gap: 6px;
+}
+.figures div,
+.detail {
+  background: #eff6f3;
+  padding: 12px 4px;
+  border-radius: 10px;
+}
+.figures b {
+  display: block;
+  color: #075a46;
+  font-size: 22px;
+}
+.legend {
+  font-size: 13px;
+}
+.bars {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(24px, 1fr));
+  overflow-x: auto;
+  gap: 3px;
+  background: repeating-linear-gradient(
+    0deg,
+    #e8f1ed 0 1px,
+    transparent 1px 40px
+  );
+  margin: 12px 0;
+  padding-bottom: 4px;
+}
+.bars > * {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1px;
+  padding: 0;
+  font-size: 12px;
+  height: 190px;
+}
+.bars i {
+  background: #71c7ac;
+  border-radius: 4px 4px 0 0;
+  width: 85%;
+}
+.bars button[aria-pressed="true"] i {
+  background: #00654e;
+}
+.bars span,
+.legend span {
+  color: #b13c25;
+}
+.bars small {
+  font-size: 11px;
+}
+.bars button:focus-visible {
+  outline-offset: -2px;
+}
+.detail {
+  padding: 12px;
+  font-size: 14px;
+}
+.detail .row,
+.fall {
+  justify-content: space-between;
+}
+.events {
+  margin: 10px 0;
+}
+.fall {
+  padding: 12px 0;
+  border-top: 1px solid #e2ebe6;
+  font-size: 14px;
+}
+.fall span:first-of-type {
+  flex: 1;
+}
+@media (max-width: 1050px) {
+  nav button {
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 520px) {
+  nav button {
+    font-size: clamp(10px, 2.7vw, 12px);
+  }
+  .innings table {
+    font-size: 12px;
+  }
+  .innings td,
+  .innings th {
+    padding: 9px 2px;
+  }
+  .innings select {
+    font-size: 14px;
+  }
+}

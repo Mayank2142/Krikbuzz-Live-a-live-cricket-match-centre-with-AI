@@ -61,7 +61,7 @@ try {
   assert.equal(balls[0].seq, id);
   assert.equal(balls[0].commentary, line);
   await page
-    .locator("article")
+    .locator('article[data-seq="' + id + '"]')
     .getByText(line, { exact: true })
     .first()
     .waitFor({ timeout: 5000 });

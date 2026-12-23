@@ -68,6 +68,10 @@ try {
   await button("6-10").click();
   await page.getByText(/Locked in/).waitFor();
   await peer.getByText(/Test Fan/).waitFor();
+  await page.reload();
+  await button("Leaderboard").click();
+  await page.getByText(/My predictions \(1\)/).click();
+  await page.getByText(/Pick 6-10/).waitFor();
   await button("Voice question").click();
   await page.getByText(/Current run rate is/).waitFor();
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 360);

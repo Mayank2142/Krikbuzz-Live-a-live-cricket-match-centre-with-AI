@@ -53,6 +53,7 @@ test(
     }
     assert.equal((await api("health")).status, "ok");
     await api(match + "chat", { text: "hello" }, 401);
+    await api(match + "predictions/me", undefined, 401);
     const account = {
       name: "Test",
       email: "fan@example.org",
@@ -87,6 +88,16 @@ test(
     await api(match + "predictions", { ...bet, bucket: "bad" }, 400);
     await api(match + "predictions", bet);
     await api(match + "predictions", bet, 409);
+    const personal = () => api(match + "predictions/me");
+    const first = (await personal()).recent[0];
+    assert.equal(first.bucket, bet.bucket);
+    assert.equal(first.user, undefined);
+    const original = token;
+    token = (
+      await api("auth/signup", { ...account, email: "other@example.org" })
+    ).token;
+    assert.deepEqual((await personal()).recent, []);
+    token = original;
     const connect = (since) => {
       const ws = new WebSocket(
         "ws://" + host + "/ws?matchId=demo&since=" + since,
@@ -154,6 +165,10 @@ test(
           .toArray();
         assert.equal(overBalls.filter((x) => x.legal).length, 6);
         const total = overBalls.reduce((a, x) => a + x.runs, 0);
+        const mine = await personal();
+        assert.equal(mine.played, 1);
+        assert.equal(mine.points, p.points);
+        assert.equal(mine.recent[0].actual, total);
         assert.equal(p.points, total >= 6 && total <= 10 ? 10 : 3);
         assert.equal(
           (await api(match + "leaderboard")).leaderboard[0].points,

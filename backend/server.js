@@ -15,6 +15,7 @@ import {
   balls,
   check,
   predict,
+  myPredictions,
   board,
   chat,
   reserve,
@@ -251,10 +252,32 @@ api.get("/chat", async (req, res) =>
     ).reverse(),
   }),
 );
+api.get("/predictions/me", auth, async (req, res) =>
+  res.set("Cache-Control", "no-store").json(await myPredictions(req.user._id)),
+);
+// Coalesce bursts of picks into one public snapshot per server, without overlapping reads.
+let refreshing = false,
+  dirty = false;
+function refreshBoard() {
+  dirty = true;
+  if (refreshing) return;
+  refreshing = true;
+  setTimeout(async () => {
+    dirty = false;
+    try {
+      emit({ type: "leaderboard", leaderboard: await board() });
+    } catch {
+      console.warn("Leaderboard refresh failed");
+    } finally {
+      refreshing = false;
+      if (dirty) refreshBoard();
+    }
+  }, 150);
+}
 api.post("/predictions", auth, async (req, res) => {
   const p = await predict(req.user, req.body || {});
   res.json(p);
-  emit({ type: "leaderboard" });
+  refreshBoard();
 });
 api.post("/chat", auth, async (req, res) => {
   const text = req.body?.text;
@@ -289,7 +312,7 @@ async function advance(force) {
   if (!b) return;
   emit(b);
   notify(b).catch(() => console.warn("Push dispatch failed"));
-  if (b.complete || b.score.ended) emit({ type: "leaderboard" });
+  if (b.complete || b.score.ended) refreshBoard();
   enrich(b, async (patch) => {
     await balls.updateOne({ matchId: "demo", seq: b.seq }, { $set: patch });
     emit({ type: "update", seq: b.seq, ...patch });

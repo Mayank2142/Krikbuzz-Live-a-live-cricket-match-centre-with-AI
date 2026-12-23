@@ -27,6 +27,7 @@ export async function init() {
       { partialFilterExpression: { "score.ended": true } },
     ),
     balls.createIndex({ matchId: 1, seq: 1 }, { unique: true }),
+    bets.createIndex({ matchId: 1, user: 1, innings: -1, over: -1 }),
     bets.createIndex(
       { matchId: 1, innings: 1, over: 1, user: 1 },
       { unique: true },
@@ -76,7 +77,13 @@ export async function tick(force = false) {
       for (const bucket of buckets)
         await bets.updateMany(
           { ...key, over: b.over, bucket },
-          { $set: { points: points(bucket, b.overRuns), settled: true } },
+          {
+            $set: {
+              actual: b.overRuns,
+              points: points(bucket, b.overRuns),
+              settled: true,
+            },
+          },
           opts,
         );
     if (b.score.ended)
@@ -121,6 +128,46 @@ export function predict(user, { innings, over, bucket }) {
     await bets.insertOne(bet, opts);
     return bet;
   });
+}
+export async function myPredictions(user) {
+  const [result] = await bets
+    .aggregate([
+      { $match: { matchId: "demo", user } },
+      { $sort: { innings: -1, over: -1 } },
+      {
+        $facet: {
+          recent: [
+            { $limit: 12 },
+            {
+              $project: {
+                _id: 0,
+                innings: 1,
+                over: 1,
+                bucket: 1,
+                actual: 1,
+                points: 1,
+                settled: 1,
+                void: 1,
+              },
+            },
+          ],
+          totals: [
+            { $match: { settled: true, void: { $ne: true } } },
+            {
+              $group: {
+                _id: null,
+                played: { $sum: 1 },
+                points: { $sum: "$points" },
+                exact: { $sum: { $cond: [{ $eq: ["$points", 10] }, 1, 0] } },
+              },
+            },
+          ],
+        },
+      },
+    ])
+    .toArray();
+  const { played = 0, points = 0, exact = 0 } = result.totals[0] || {};
+  return { played, points, exact, recent: result.recent };
 }
 export function board() {
   return bets

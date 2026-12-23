@@ -663,3 +663,8 @@ dialog input {
     font-size: 14px;
   }
 }
+
+.figures.personal {
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 12px;
+}

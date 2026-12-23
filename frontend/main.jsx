@@ -55,7 +55,9 @@ function App() {
     [lastSummary, setLastSummary] = useState(read("lastSummary")),
     [user, U] = useState(read("session")?.user),
     [error, E] = useState(""),
-    [choice, P] = useState(read("pick")),
+    [choice, P] = useState(null),
+    [stats, setStats] = useState(null),
+    [refresh, refreshStats] = useState(0),
     [signup, A] = useState(false),
     [answer, Q] = useState(""),
     [listening, setListening] = useState(false),
@@ -75,7 +77,39 @@ function App() {
     s = b?.score,
     n = b?.next,
     key = user?.id + "-" + n?.innings + "-" + n?.over,
-    picked = choice?.key === key && choice.bucket;
+    mine = user && stats?.owner === user.id ? stats : null,
+    picked =
+      mine?.recent.find((p) => p.innings === n?.innings && p.over === n?.over)
+        ?.bucket ||
+      (choice?.key === key && choice.bucket);
+  useEffect(() => {
+    if (!user || status !== "Live") return;
+    let active = true;
+    api("predictions/me")
+      .then((x) => {
+        if (active) {
+          setStats({ ...x, owner: user.id });
+          P(null);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err.status === 401) logout();
+        E(err.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    user,
+    status,
+    b?.innings,
+    b?.over,
+    b?.complete,
+    b?.score.ended,
+    refresh,
+    tab === 3,
+  ]);
   useEffect(() => {
     if (navigator.serviceWorker && window.PushManager)
       navigator.serviceWorker.ready
@@ -106,9 +140,12 @@ function App() {
       timer,
       closed = false,
       delay = 500;
-    const leaders = () =>
+    let revision = 0;
+    const leaders = (version = ++revision) =>
       api("leaderboard")
-        .then((x) => B(x.leaderboard))
+        .then((x) => {
+          if (version === revision) B(x.leaderboard);
+        })
         .catch((e) => E(e.message));
     function retry(waiting = false) {
       if (closed) return;
@@ -189,8 +226,12 @@ function App() {
                 }),
               );
           } else if (x.type === "chat") addChat([x]);
-          else if (x.type === "leaderboard") leaders();
-          else if (x.type === "update")
+          else if (x.type === "leaderboard") {
+            if (x.leaderboard) {
+              revision++;
+              B(x.leaderboard);
+            } else leaders();
+          } else if (x.type === "update")
             F((old) =>
               old.map((item) =>
                 item.seq === x.seq ? { ...item, ...x, type: "ball" } : item,
@@ -226,6 +267,8 @@ function App() {
   }
   function logout() {
     localStorage.removeItem("session");
+    P(null);
+    setStats(null);
     U(null);
   }
   function account(e) {
@@ -516,6 +559,52 @@ function App() {
                   {tab === 3 && (
                     <>
                       <h2>Leaderboard</h2>
+                      {mine && (
+                        <>
+                          <div className="figures personal">
+                            <div>
+                              <b>{mine.points}</b>My points
+                            </div>
+                            <div>
+                              <b>{mine.played}</b>Scored
+                            </div>
+                            <div>
+                              <b>{mine.exact}</b>Exact
+                            </div>
+                          </div>
+                          <details>
+                            <summary>
+                              My predictions ({mine.recent.length})
+                            </summary>
+                            {!mine.recent.length && (
+                              <p>Pick a bucket to start.</p>
+                            )}
+                            {mine.recent.map((p) => (
+                              <div
+                                key={p.innings + "-" + p.over}
+                                className="fall"
+                              >
+                                <span>
+                                  Innings {p.innings} · Over {p.over}
+                                  <small>
+                                    Pick {p.bucket}
+                                    {p.actual != null &&
+                                      " · Actual " + p.actual}
+                                  </small>
+                                </span>
+                                <b>
+                                  {p.void
+                                    ? "Voided"
+                                    : p.settled
+                                      ? p.points + " pts"
+                                      : "Pending"}
+                                </b>
+                              </div>
+                            ))}
+                          </details>
+                          <h3>Top fans</h3>
+                        </>
+                      )}
                       {!board.length && "Make the first prediction."}
                       {board.map((x, i) => (
                         <article key={i}>
@@ -547,10 +636,7 @@ function App() {
                           action(async () => {
                             await api("predictions", { ...n, bucket });
                             P({ key, bucket });
-                            localStorage.setItem(
-                              "pick",
-                              JSON.stringify({ key, bucket }),
-                            );
+                            refreshStats((i) => i + 1);
                           }, true)
                         }
                       >

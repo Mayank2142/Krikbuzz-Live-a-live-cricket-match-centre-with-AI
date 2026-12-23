@@ -236,10 +236,11 @@ function App() {
                     if (!stored) return item;
                     return {
                       ...item,
-                      commentary:
-                        stored.commentarySource === "ai"
-                          ? stored.commentary
-                          : item.commentary,
+                      commentary: ["ai", "ai-cache"].includes(
+                        stored.commentarySource,
+                      )
+                        ? stored.commentary
+                        : item.commentary,
                       summary: stored.summary ?? item.summary,
                     };
                   }),

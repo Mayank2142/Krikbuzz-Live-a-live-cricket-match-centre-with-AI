@@ -27,6 +27,10 @@ export async function init() {
     db.collection("reports").createIndex({ status: 1, created: 1 }),
     db.collection("moderationActions").createIndex({ time: -1 }),
     resultsStore.createIndex({ innings: -1 }, { unique: true }),
+    balls.createIndex(
+      { matchId: 1, result: 1, batter: 1 },
+      { partialFilterExpression: { commentarySource: "ai" } },
+    ),
     jobs.createIndex({ due: 1 }),
     sessions.createIndex({ user: 1, expires: -1 }),
     users.createIndex({ email: 1 }, { unique: true }),

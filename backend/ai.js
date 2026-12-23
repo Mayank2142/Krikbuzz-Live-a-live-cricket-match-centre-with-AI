@@ -238,14 +238,20 @@ export function validLine(line, b) {
     ].includes(phrase),
   );
 }
-export async function enrich(b, save, deliveries) {
+export async function enrich(b, save, deliveries, previous) {
   const { batter, result, score: s } = b;
-  const line = await model(
-    "You are a cricket commentator. Report this ball in one natural sentence. Use the supplied result verbatim. Examples: Dot ball for Dev. A single for Dev. Two runs for Dev! Four for Dev! Dev is out! Wide, one extra for the team. No-ball, one extra for the team. Never invent a name, shot or score.",
-    { result: outcomes[result], ...(b.legal ? { batter } : {}) },
-  );
+  const reused = validLine(previous, b);
+  const line = reused
+    ? previous
+    : await model(
+        "You are a cricket commentator. Report this ball in one natural sentence. Use the supplied result verbatim. Examples: Dot ball for Dev. A single for Dev. Two runs for Dev! Four for Dev! Dev is out! Wide, one extra for the team. No-ball, one extra for the team. Never invent a name, shot or score.",
+        { result: outcomes[result], ...(b.legal ? { batter } : {}) },
+      );
   if (validLine(line, b))
-    await save({ commentary: line, commentarySource: "ai" });
+    await save({
+      commentary: line,
+      commentarySource: reused ? "ai-cache" : "ai",
+    });
   if (s.ended) {
     const highlights = [facts(s).score, facts(s).top, facts(s).rate];
     if (deliveries?.length) {

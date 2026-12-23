@@ -341,7 +341,7 @@ async function advance(force) {
   notify(b).catch(() => console.warn("Push dispatch failed"));
   if (b.complete || b.score.ended || (b.over === 1 && b.score.legalBalls <= 1))
     refreshBoard();
-  void drain();
+  void drain(b.seq);
   return b;
 }
 api.post("/simulate", auth, async (req, res) => {

@@ -15,6 +15,10 @@
   ],
   "item": [
     {
+      "name": "Squad batting splits",
+      "request": { "url": "{{base}}/matches/demo/squads", "method": "GET" }
+    },
+    {
       "name": "Health",
       "request": {
         "url": "{{base}}/health",

@@ -4,6 +4,12 @@
 
 Use Node 22.18 or later in the Node 22 line, npm, and Edge. Run `npm ci`, `npm run verify`, then `npm run demo`. The first run downloads a MongoDB binary. Set BROWSER_CHANNEL to chrome to use Chrome. With the demo running, use `npm run verify:demo` and `npm run test:accessibility`. Never point the test harness at a production database.
 
+## Visual checks
+
+With the demo running, use `npm run test:visuals` in Edge or Chrome with software WebGL available. The test exercises the stadium, delivery filters through a score change, pitch map and both squads. Its second pass disables WebGL, requests reduced motion and reloads offline after visiting the views.
+
+The browser loads Three.js when a scene approaches the viewport. The two GLBs use baked vertex colours without texture downloads. Regenerate them with `node tools/models.js` and the Lottie JSON with `node tools/vector-art.js`. Framer Motion handles interface transitions and GSAP ScrollTrigger reveals the field. The delivery sequence seeds illustrative geometry only. Scoring and AI use the stored match record.
+
 ## Architecture
 
 ```mermaid
@@ -51,6 +57,7 @@ All match paths below follow `/api/matches/demo`. The standard endpoints and bea
 | POST /api/auth/logout-all | Revoke every session and background subscription for the account |
 | GET /stats | Current innings statistics and snapshot sequence |
 | GET /results?before=100 | Up to 12 completed games before that innings number, newest first. Omit before for the latest |
+| GET /squads | Both lineups with batting splits through the last completed innings, keyed by sequence |
 | GET /leaderboard?scope=game | Top 100 in the current game. Default scope covers the whole demo |
 | GET /leaderboard/me | Private lifetime rank, exact percentage, streaks and recent picks |
 | POST /chat | Send text and an optional unique clientId of 8–64 alphanumeric, dash or underscore characters. Reuse it on retry |
@@ -67,9 +74,9 @@ Connect with `/ws?matchId=demo&since=0`. On a ball, advance the stored cursor on
 
 | Check | Result |
 | --- | --- |
-| Full isolated test run | 27 passed, including the 50-client contract test |
+| Full isolated test run | 28 passed, including the 50-client contract test |
 | Scoring coverage | 100% branches in backend/game.js and shared/stats.js for the targeted run |
-| Browser checks | Five views at eight widths from 320 to 1440 pixels. axe WCAG A/AA scan at 390 dark and 1280 light |
+| Browser checks | Six views at eight widths from 320 to 1440 pixels. axe WCAG A/AA scan at 390 dark and 1280 light |
 | Replay | Three missed deliveries replayed before two live deliveries, maximum gap 2315 ms |
 | AI | Nine live Cloudflare delivery types, grounded answers, safety checks and summary selection |
 | PWA | Offline reload at 320, 390 and 1280 pixels, simulated voice input and simulated closed-tab push |

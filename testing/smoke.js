@@ -20,12 +20,13 @@ try {
     await page.getByRole("button", { name: "Insights", exact: true }).click();
     await page.locator(".bars button").first().waitFor();
     const chase = await page
-      .locator(".innings option")
+      .getByLabel("Choose innings")
+      .locator("option")
       .evaluateAll((nodes) =>
         nodes.findIndex((n, i) => i && n.textContent.includes("Australia")),
       );
     if (chase > 0) {
-      await page.locator(".innings select").selectOption({ index: chase });
+      await page.getByLabel("Choose innings").selectOption({ index: chase });
       const plot = page.locator(".pace svg");
       await plot.waitFor();
       assert.ok((await plot.boundingBox()).height > 90);

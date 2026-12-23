@@ -20,6 +20,10 @@ Open http://localhost:3000. The demo starts a single-node MongoDB replica set on
 
 ## Explore a match
 
+- In [Insights](docs/insights.png), drag the stadium or use the rotation and elevation controls. Filter by batter or outcome, then switch to the pitch map. Runs and wickets come from stored deliveries. Shot directions and bounce locations are simulated from the delivery sequence so replay shows the same paths.
+- In [Squads](docs/squads.png), switch between India and Australia. Compare demo career totals with the last five completed team innings. Role badges reflect the simulator lineup. These are not international career records.
+- The score works independently of 3D. Data Saver or missing WebGL 2 selects a simpler display. Enable reduced motion in system settings to limit animation.
+
 - Use **Live feed** to filter the latest 60 deliveries for wickets or boundaries. The header shows the pair at the crease, the most recent bowler, free hits, the chase equation and the result.
 - Open **Scorecard** for batting, boundary counts, strike rates, extras and bowling figures. Use the innings selector to revisit up to 12 completed innings. Older records without a bowler show a gap in coverage.
 - Open **Insights** and select an over to inspect its deliveries, then use **Follow live** to follow the newest over. During a chase, the chart plots both teams against legal balls. Its margin uses the last over completed by both teams. Scroll down for partnerships and fall of wickets.

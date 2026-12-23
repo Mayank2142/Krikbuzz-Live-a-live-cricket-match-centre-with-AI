@@ -1,0 +1,25 @@
+# Free AI setup
+
+Krikbuzz calls Cloudflare Workers AI from the Node server. The React client receives only the results. No Cloudflare hosting migration is required.
+
+1. Sign in at [Cloudflare](https://dash.cloudflare.com/) and select your account. Keep Workers on the Free plan.
+2. Open **Workers AI** and choose **Use REST API**. Select **Create a Workers AI API Token**, review the account and permissions, then **Create API Token** and **Copy API Token**. Copy **Account ID** from the same setup page. Follow the [official instructions](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) if using a custom token.
+3. Add both entries to the ignored .env in the project root. Preserve VAPID settings. Never use a Global API Key or a VITE_ prefix.
+
+```dotenv
+CF_ACCOUNT_ID=your_32_character_account_id
+CF_API_TOKEN=your_workers_ai_token
+```
+
+4. Run npm run check:ai to test live moderation, Q&A, commentary and an innings headline with synthetic data. This consumes up to six model requests. Restart the Node process to load the credentials. For a future Render deployment set the same two environment variables in the web service dashboard. The blueprint contains no AI secrets.
+5. Without both Cloudflare variables the existing generic AI_KEY configuration is available. Leave all three unset for local templates. Setting only one Cloudflare variable fails startup to avoid accidentally routing data elsewhere.
+
+## What the free plan covers
+
+The server uses @cf/meta/llama-3.3-70b-instruct-fp8-fast via the [chat completions API](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/). [Workers Free](https://developers.cloudflare.com/workers-ai/platform/pricing/) includes 10,000 Neurons daily. Token usage determines Neurons. Stay on Free to avoid paid overages.
+
+The app limits new model calls per process per UTC day to 210 commentary requests, 20 headlines, 150 question classifications and 220 moderation checks. Restarts reset these counters. They do not enforce an account-wide spending limit. Check Cloudflare usage, especially with other applications on the same account.
+
+Identical batter and delivery facts reuse a commentary line. Headlines reuse team and outcome. Each question can reuse a classification, but the answer uses the current score. Repeated questions and classifications stay in process memory until reset. Chat, questions and match facts go to Cloudflare when enabled. The model cache excludes chat.
+
+When limits are reached or the provider fails, the live feed retains immediate template commentary and Q&A uses local patterns. Configured chat fails closed with HTTP 503 if moderation cannot run. Quota errors pause outbound calls for at least a minute. Offline tests use mocked responses and do not certify live model quality.

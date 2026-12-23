@@ -7,7 +7,8 @@
     "test": "node --test",
     "start": "node --env-file-if-exists=.env server.js",
     "build": "vite build",
-    "demo": "node --env-file-if-exists=.env local.js"
+    "demo": "node --env-file-if-exists=.env local.js",
+    "check:ai": "node --env-file-if-exists=.env check-ai.js"
   },
   "keywords": [],
   "author": "",

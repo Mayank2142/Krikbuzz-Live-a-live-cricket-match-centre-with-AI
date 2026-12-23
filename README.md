@@ -18,7 +18,7 @@ Open http://localhost:3000. The demo starts a single-node MongoDB replica set on
 
 Copy .env.example to .env and supply MONGO_URI including a database name, PORT, and optionally REDIS_URL. Run npm start after building. Use the same replica set and Redis for both instances. Use TLS, restrict database access, proxy /ws upgrades, and enforce per-client connection and request limits at the ingress. Configure Express trusted proxies for the exact network topology before relying on IP rate limits behind a proxy. Never expose .env or the source directory as static files.
 
-Set AI_KEY, AI_MODEL and AI_URL for an OpenAI-compatible chat completions endpoint. This sends delivery facts, questions and chat text to the configured provider. Without a key the demo uses templates, intent patterns and a limited abuse filter. A configured moderation outage returns 503. Commentary is immediate then updated asynchronously. Generated prose can still contain errors. Questions select from computed current-innings facts. The model cannot supply numeric answers directly. Innings highlights use stored score, leading batter and run rate with an optional generated headline.
+See [free Cloudflare Workers AI setup](AI.md) for the recommended provider. Other OpenAI-compatible endpoints can use AI_KEY, AI_MODEL and AI_URL. This sends delivery facts, questions and chat text to the configured provider. Without a key the demo uses templates, intent patterns and a limited abuse filter. A configured moderation outage returns 503. Commentary is immediate then updated asynchronously. Generated prose can still contain errors. Questions select from computed current-innings facts. The model cannot supply numeric answers directly. Innings highlights use stored score, leading batter and run rate with an optional generated headline.
 
 Signup always creates a fan. To grant admin privileges, verify the signup independently, then run this in mongosh against the application database using the intended email.
 
@@ -45,4 +45,5 @@ Offline mode retains a cached shell and scorecard after an online visit. Voice i
 
 Before launch validate the live AI provider, failover, public latency and device permissions. See [deployment and scaling checks](DEPLOY.md). Ball history grows continuously. Size storage and monitor replay costs. Redis events for chat and commentary are transient. Reload history after a broker interruption. The simulator runs in the API process and needs an always-on host.
 With the demo running and Edge installed, run node smoke.js for live and offline browser checks at 390 and 1280 pixels. Override BASE_URL and BROWSER_CHANNEL for other environments.
+
 

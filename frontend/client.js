@@ -3,7 +3,25 @@ let memorySession;
 export function read(k) {
   if (k === "session" && memorySession !== undefined) return memorySession;
   try {
-    return JSON.parse(localStorage.getItem(k) || "null");
+    const value = JSON.parse(localStorage.getItem(k) || "null");
+    if (["muted", "feed", "history"].includes(k) && !Array.isArray(value))
+      return null;
+    if (
+      k === "feed" &&
+      !value.every(
+        (b) =>
+          b?.score?.batters?.length === 11 &&
+          Number.isSafeInteger(b.seq) &&
+          b.next &&
+          typeof b.score.runRate === "number",
+      )
+    )
+      return null;
+    if (k === "timeline" && !Array.isArray(value?.deliveries)) return null;
+    if (k === "session" && !value?.token) return null;
+    if (k === "lastSummary" && !Array.isArray(value?.summary?.highlights))
+      return null;
+    return value;
   } catch {
     return null;
   }

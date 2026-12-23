@@ -232,6 +232,7 @@ function App() {
               navigator.serviceWorker?.ready.then((r) =>
                 r.showNotification("Wicket! " + x.batter, {
                   body: x.commentary,
+                  tag: "demo-" + x.seq,
                 }),
               );
           } else if (x.type === "removed")
@@ -302,7 +303,18 @@ function App() {
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
+  async function unsubscribe() {
+    const sub = await navigator.serviceWorker
+      ?.getRegistration()
+      .then((r) => r?.pushManager?.getSubscription());
+    if (sub) {
+      await api("push", { endpoint: sub.endpoint }, "DELETE");
+      await sub.unsubscribe();
+    }
+  }
   function logout() {
+    alertRef.current = false;
+    N(false);
     cache("session", null);
     P(null);
     setStats(null);
@@ -325,6 +337,10 @@ function App() {
   const [asked, remember] = useState([]),
     [askInnings, chooseInnings] = useState(0);
   function ask(q) {
+    if (status !== "Live") {
+      E("Reconnect to ask a question.");
+      return;
+    }
     if (q.trim())
       action(async () => {
         H(q);
@@ -348,6 +364,8 @@ function App() {
         }
       });
   }
+  const recognition = useRef(null);
+  const [language, setLanguage] = useState("en-IN");
   const speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   const summary = lastSummary?.summary ?? feed.find((x) => x.summary)?.summary;
   const recent = feed
@@ -363,6 +381,7 @@ function App() {
           </strong>
           <div className="row">
             <button
+              disabled={busy}
               aria-label="Wicket alerts"
               aria-pressed={alerts}
               onClick={() =>
@@ -421,6 +440,7 @@ function App() {
               onClick={() =>
                 user
                   ? action(async () => {
+                      await unsubscribe().catch(() => {});
                       await api("/api/auth/logout", {});
                       logout();
                     })
@@ -458,6 +478,8 @@ function App() {
               <div className="row">
                 <b className="live" role="status">
                   ● {status}
+                  {status !== "Live" &&
+                    " · " + new Date(b.time).toLocaleTimeString()}
                 </b>
                 <span>Innings {s.innings % 2 || 2} / 2</span>
               </div>
@@ -592,7 +614,12 @@ function App() {
                     />
                   )}
                   {tab === 2 && (
-                    <Chat chat={chat} action={action} busy={busy} user={user} />
+                    <Chat
+                      chat={chat}
+                      action={action}
+                      busy={busy || status !== "Live"}
+                      user={user}
+                    />
                   )}
                   {tab === 3 && (
                     <>
@@ -750,6 +777,19 @@ function App() {
                       {q}
                     </button>
                   ))}
+                  {speech && (
+                    <label>
+                      Voice language{" "}
+                      <select
+                        disabled={listening}
+                        value={language}
+                        onChange={(e) => setLanguage(e.target.value)}
+                      >
+                        <option value="en-IN">English</option>
+                        <option value="hi-IN">हिन्दी</option>
+                      </select>
+                    </label>
+                  )}
                   <p role="status">{listening ? "Listening…" : answer}</p>
                   <form
                     onSubmit={(e) => {
@@ -767,13 +807,27 @@ function App() {
                     {speech && (
                       <button
                         type="button"
-                        aria-label="Voice question"
-                        disabled={listening || busy}
+                        aria-label={
+                          listening ? "Cancel voice" : "Voice question"
+                        }
+                        disabled={busy || status !== "Live"}
                         aria-pressed={listening}
                         onClick={() => {
+                          if (listening) {
+                            recognition.current.onresult = null;
+                            recognition.current.onerror = null;
+                            recognition.current.abort?.();
+                            setListening(false);
+                            return;
+                          }
                           const r = new speech();
-                          r.lang = "en-IN";
-                          r.onresult = (e) => ask(e.results[0][0].transcript);
+                          recognition.current = r;
+                          r.lang = language;
+                          r.onresult = (e) => {
+                            const t = e.results?.[0]?.[0]?.transcript;
+                            if (t) ask(t);
+                            else E("No speech detected.");
+                          };
                           r.onend = () => setListening(false);
                           r.onerror = () => {
                             setListening(false);

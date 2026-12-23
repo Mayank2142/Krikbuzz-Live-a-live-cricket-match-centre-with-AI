@@ -37,6 +37,17 @@ app.use(
   express.json({ limit: "10kb" }),
 );
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+if (process.env.TRUST_PROXY_HOPS) {
+  const hops = Number(process.env.TRUST_PROXY_HOPS);
+  if (!Number.isInteger(hops) || hops < 1)
+    throw Error("Invalid proxy hop count");
+  app.set("trust proxy", hops);
+}
+app.get("/api/ready", async (req, res) => {
+  const m = await matches.findOne(demo, { projection: { due: 1 } });
+  const ok = !!m && Date.now() - m.due < 5000;
+  res.status(ok ? 200 : 503).json({ status: ok ? "ready" : "stale" });
+});
 const digest = (t) => createHash("sha256").update(t).digest("hex");
 const random = () => randomBytes(32).toString("hex");
 const hash = promisify(scrypt);

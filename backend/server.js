@@ -360,6 +360,20 @@ app.use("/api", (req, res) =>
 app.use(express.static("dist"));
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
+  if (
+    [
+      "MongoServerSelectionError",
+      "MongoNetworkError",
+      "MongoNetworkTimeoutError",
+      "MongoTopologyClosedError",
+      "MongoPoolClearedError",
+    ].includes(err.name)
+  ) {
+    return res.set("Retry-After", "3").status(503).json({
+      status: "unavailable",
+      error: "Match storage unavailable. Try again shortly.",
+    });
+  }
   if (err.code === 11000)
     return res
       .status(409)

@@ -20,6 +20,7 @@
     "test:visuals": "node testing/visuals.js",
     "test:accessibility": "node testing/accessibility.js",
     "test:realtime": "node testing/reconnect.js && node testing/live-feed.js",
+    "test:outage": "node testing/outage.js",
     "test:scale": "node testing/scale.js"
   },
   "keywords": [],

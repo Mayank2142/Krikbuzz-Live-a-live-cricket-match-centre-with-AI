@@ -26,6 +26,7 @@ jobs:
       - run: npm run lint && npm run typecheck
       - run: npm run verify
       - run: npm run test:coverage
+      - run: npm run test:outage
       - name: Browser checks with synthetic data
         run: |
           npm run demo > /tmp/krikbuzz.log 2>&1 &

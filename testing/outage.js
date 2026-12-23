@@ -100,7 +100,15 @@ try {
         String(expected.at(-1).seq),
       );
       await start();
-    } else await mongo.start();
+    } else {
+      const response = await fetch(url + "/api/ready", {
+        signal: AbortSignal.timeout(15000),
+      });
+      assert.equal(response.status, 503);
+      assert.equal(response.headers.get("retry-after"), "3");
+      assert.equal((await response.json()).status, "unavailable");
+      await mongo.start();
+    }
     await page.waitForFunction(
       (n) =>
         Number(document.querySelector("article[data-seq]")?.dataset.seq) > n &&

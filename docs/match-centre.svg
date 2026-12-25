@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="236" viewBox="0 0 1080 236" role="img" aria-labelledby="title desc">
+  <title id="title">Krikbuzz Live</title>
+  <desc id="desc">India vs Australia T20 simulation. A wagon wheel traces shots from the crease to the boundary.</desc>
+  <defs>
+    <linearGradient id="field" x2="1" y2="0.3">
+      <stop stop-color="#061e29"/><stop offset="1" stop-color="#07594c"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1080" height="236" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1080" height="236" fill="url(#field)"/>
+    <g transform="translate(845 137)">
+      <g fill="none" stroke="#65d9bf" stroke-opacity=".3">
+        <ellipse rx="228" ry="197" stroke-width="3"/>
+        <ellipse rx="214" ry="185" stroke-dasharray="4 8"/>
+        <ellipse rx="101" ry="91"/>
+        <path d="M-228 0H228M0-197V197M-160-140L160 140M-160 140L160-140"/>
+      </g>
+      <rect x="-14" y="-7" width="28" height="77" rx="2" fill="#ffe4ac" opacity=".65"/>
+      <path d="M-18 0H18M-18 62H18" stroke="white" stroke-width="2"/>
+      <g fill="none" stroke-linecap="round" stroke-width="4">
+        <path d="M-175-46L0 0L134-82M0 0L65 49" stroke="#4adcf1"/>
+        <path d="M-85-107L0 0L199 21M0 0L-117 67" stroke="#c2ff69"/>
+        <path d="M-223 41L0 0L55-163" stroke="#ffb85b"/>
+      </g>
+      <g fill="#c2ff69"><circle cx="-85" cy="-107" r="6"/><circle cx="199" cy="21" r="6"/><circle cx="-117" cy="67" r="6"/></g>
+      <circle r="11" fill="#fff"/><circle r="7" fill="#fc5269"/>
+    </g>
+    <g font-family="DejaVu Sans, sans-serif" font-weight="bold">
+      <path d="M49 47h15l6-15 10 30 6-15h16" fill="none" stroke="#c2ff69" stroke-width="4"/>
+      <text x="120" y="54" font-size="17" letter-spacing="3" fill="#9bf3de">T20 MATCH CENTRE</text>
+      <text x="44" y="139" font-size="74" letter-spacing="-3" fill="white">Krikbuzz <tspan fill="#c2ff69">Live</tspan></text>
+      <text x="50" y="193" font-size="21" fill="#f6fafb">India vs Australia <tspan fill="#9bf3de"> · </tspan> Match simulation</text>
+    </g>
+  </g>
+</svg>

@@ -1,12 +1,24 @@
-# Krikbuzz Live
+# ![Krikbuzz Live — India vs Australia T20 match simulation](docs/match-centre.svg)
 
-**A live India vs Australia T20 match centre with AI commentary.** Follow each delivery, predict the next over, compare innings and ask questions about the score. The match is a continuous simulation with ID `demo`.
+<div align="center">
 
-[Watch the match](https://krikbuzz-live-t0rm.onrender.com) · [Start locally](#start-on-a-new-computer) · [Commands](#command-reference) · [API and Postman](#api-and-postman) · [Deployment results](DEPLOY.md)
+[![Watch the demo](https://img.shields.io/badge/Watch_the_demo-C2FF69?style=for-the-badge&labelColor=063D35)](https://krikbuzz-live-t0rm.onrender.com)
+[![React 19](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react)](frontend/main.jsx)
+[![Node.js 22](https://img.shields.io/badge/Node.js-22-83CD29?style=for-the-badge&logo=nodedotjs)](backend/server.js)
+[![MongoDB](https://img.shields.io/badge/MongoDB-00684A?style=for-the-badge&logo=mongodb&logoColor=white)](database/db.js)
 
-The free Render service may take a minute to wake up. For a local demo, Git and Node.js are enough. The project downloads and starts its own MongoDB replica set.
+**[Watch the match](https://krikbuzz-live-t0rm.onrender.com) · [Quick start](#start-on-a-new-computer) · [Architecture](#architecture-diagram) · [API](#api-and-postman) · [Commands](#command-reference) · [Deployment](DEPLOY.md)**
 
-[Screenshots](#screenshots) · [Tech stack](#tech-stack) · [Architecture](#architecture-diagram) · [Use cases](#use-case-diagram) · [Files](#file-structure) · [Recovery](#failure-and-recovery)
+</div>
+
+**How many runs will the next over bring?** Pick a range, follow the chase ball by ball and see how your call changes the leaderboard. Explore the wagon wheel or ask “Who is the top scorer?” while the match continues.
+
+Krikbuzz Live runs a continuous **India vs Australia T20 simulation** under match ID `demo`. The server draws one delivery at a time, normally every 2.3 seconds. Everyone connected to the same match sees the same recorded deliveries. AI can add commentary, while the cricket engine decides every result.
+
+> [!TIP]
+> The hosted demo may take a minute to wake up. To play locally, you only need Git, Node.js and npm. The demo starts its own MongoDB replica set and works without AI credentials.
+
+[Match features](#try-the-match) · [Tech stack](#tech-stack) · [Use cases](#use-case-diagram) · [Project files](#file-structure) · [Troubleshooting](#troubleshooting)
 
 ## Screenshots
 
@@ -57,10 +69,22 @@ Rebuild after frontend changes. For a simple restart, run only `npm run demo`.
 
 - **Live feed and scorecard** show runs, wickets, legal overs, run rate, strike, extras, free hits, bowling and the chase equation. Filter the last 60 balls or revisit a completed innings.
 - **Insights and squads** let you rotate the stadium, filter the wagon wheel by batter or outcome, compare runs by over and view demo career figures or the last five team innings.
-- **Predictions** open for the next over. Sign up and select `0-5`, `6-10` or `11+`. The first delivery locks that over, including a wide or no-ball. Exact picks earn 10 points, adjacent picks earn 3 and other misses earn 0. Shortened or unplayed overs are void.
+- **Predictions** open for the next over. Sign up and select `0-5`, `6-10` or `11+`. The first delivery locks that over, including a wide or no-ball. [See a worked example](#call-the-next-over).
 - **Fan chat** supports muting and reporting. Five attempts per fan are allowed in ten seconds. Rejected abusive messages return HTTP 422.
 - **Ask the match** supports typed questions and browser speech input in English and Hindi. Try “Who is the top scorer?”, “Runs in over 3?” or “Required rate?”. The server computes answers against a stored sequence.
 - **Wicket alerts** use browser notification permission and Web Push where supported. Speech and notification support depend on the browser and OS.
+
+### Call the next over
+
+Suppose the over goes **1 · 4 · Wd · 0 · 2 · 1 · 0**. The wide adds a run and requires another delivery. Seven deliveries later, six legal balls have produced **9 runs**.
+
+| Your pick | Result | Points |
+| --- | --- | ---: |
+| `0-5` | One range below | 3 |
+| `6-10` | Exact range | 10 |
+| `11+` | One range above | 3 |
+
+A pick two ranges away earns **0**. If the chase ends before the over is complete, the unsettled pick is void. See [scoring rules](backend/game.js) and [settlement tests](testing/settlement.test.js).
 
 ## Tech stack
 
@@ -77,27 +101,65 @@ Rebuild after frontend changes. For a simple restart, run only `npm run demo`.
 
 ## Architecture diagram
 
+One Node.js process serves the built React app, handles requests and runs the match. **MongoDB holds the official score.** Solid arrows show the core paths. Dotted arrows show integrations you can leave off for a local demo.
+
 ```mermaid
-flowchart TD
-  UI["React match centre"] <-->|"HTTPS API and replay"| API["Express API"]
-  UI <-->|"WebSocket events"| Hub["Match hub"]
-  UI --- Cache["Offline shell and confirmed score"]
-  Sim["T20 simulator"] -->|"Atomic delivery and settlement"| DB[("MongoDB replica set")]
-  Sim -->|"After commit"| Hub
-  API <-->|"Accounts, chat, picks and scores"| DB
-  API -->|"Chat and leaderboard events"| Hub
-  Hub -->|"Repair sequence gaps"| DB
-  Hub <-->|"Pub/Sub"| Redis[("Redis or Valkey")]
-  Redis <--> Peer["Optional second hub"]
-  DB <-->|"Leased jobs and saved results"| Worker["AI worker"]
-  API <-->|"Moderation and question intent"| AI["Cloudflare Workers AI"]
-  Worker <-->|"Commentary and headline"| AI
-  Worker -->|"Validated updates"| Hub
-  Sim -->|"Wickets"| Push["Web Push"]
-  Push --> UI
+flowchart TB
+  UI["React match centre<br/>Scorecard · charts · local cache"]
+  subgraph Node["Node.js · one process per instance"]
+    API["Express API<br/>Snapshot · replay · fan actions"]
+    Hub["WebSocket hub<br/>Live events · replay"]
+    Tick["T20 simulator<br/>One delivery per tick"]
+    Worker["AI worker<br/>Commentary · headlines"]
+  end
+  DB[("MongoDB replica set<br/>Match · balls · jobs · fan data")]
+  AI["Cloudflare Workers AI<br/>or OpenAI-compatible API"]
+  Broker["Redis / Valkey<br/>Pub/Sub across instances"]
+  UI <-->|HTTP| API
+  UI <-->|WebSocket| Hub
+  API <-->|Reads and writes| DB
+  API -->|Chat and standings| Hub
+  Tick -->|Transaction| DB
+  Tick -->|Committed ball| Hub
+  DB -->|Replay and gap repair| Hub
+  Worker <-->|Lease jobs and save results| DB
+  Worker -->|Validated update| Hub
+  Worker -.->|Match facts| AI
+  API -.->|Question intent and moderation| AI
+  Hub -.->|Publish| Broker
+  Broker -.->|Subscribe| Hub
+  classDef web fill:#c2ff69,stroke:#528411,color:#102719
+  classDef app fill:#d7f4ff,stroke:#168bb8,color:#073452
+  classDef data fill:#b4f5db,stroke:#078163,color:#063d35
+  classDef extra fill:#efe2ff,stroke:#9464cf,color:#401d6e
+  class UI web
+  class API,Hub,Tick,Worker app
+  class DB data
+  class Broker,AI extra
+  style Node fill:#102936,stroke:#4eb6bc,color:#ffffff
 ```
 
-The simulator, hub, API and worker run in the Node process. MongoDB serializes competing ticks and predictions. The public free deployment uses one web instance. The Redis scale test starts two. See the [engineering guide](docs/ENGINEERING.md) for the data model and [implementation plan](PLAN.md) for project phases.
+### From the crease to the screen
+
+1. **Record the delivery.** [The simulator](backend/game.js) applies cricket rules. [One transaction](database/db.js) advances `seq`, stores the ball and score, queues an AI job and settles any completed over. A wide increments `seq` but leaves the legal ball count unchanged.
+2. **Publish the score.** After commit, [the server](backend/server.js) sends the public `ball` event through [the hub](backend/hub.js). It also triggers [Web Push](backend/push.js) for eligible wicket alerts.
+3. **Add commentary.** [The worker](backend/worker.js) leases the job, saves validated text and sends an `update` for the same `seq`. The browser patches that delivery without counting it twice.
+4. **Recover missed play.** If the browser last confirmed ball 42 and receives 45, [the client](frontend/follow.js) requests the missing sequence over HTTP. It advances only through consecutive deliveries.
+
+**Scaling out.** The [Render deployment](DEPLOY.md) uses one web instance. With multiple instances, each runs the same code against a shared replica set. The transaction checks when the next ball is due so competing timers cannot both claim the same tick. Redis or Valkey relays events between hubs. Each hub can recover missed balls from MongoDB.
+
+[Data model and indexes](docs/ENGINEERING.md#architecture) · [Recovery behavior](#failure-and-recovery) · [Two-instance test](#redis-and-docker)
+
+### Where AI helps
+
+| Feature | How it works |
+| --- | --- |
+| 🎙️ Commentary | A template appears immediately. The worker can reuse a validated line or request a new one for that outcome. |
+| 📊 Match questions | Local patterns or a model identify the question. The server calculates the answer from recorded match facts and returns the sequence it used. |
+| 📰 Innings recap | The model can choose a headline from verified options. Stored scores supply the highlights. |
+| 💬 Chat moderation | With a provider enabled, a failed moderation check returns HTTP 503. The message stays unpublished. |
+
+See [AI setup and quotas](AI.md) for provider selection, data sharing and fallback behavior.
 
 ## Use case diagram
 
@@ -120,6 +182,8 @@ flowchart LR
 ```
 
 ## File structure
+
+[Implementation plan](PLAN.md) · [Engineering guide](docs/ENGINEERING.md) · [CI workflow](.github/workflows/verify.yml)
 
 ```text
 krikbuzz-live/
@@ -158,7 +222,7 @@ krikbuzz-live/
 | --- | --- |
 | WebSocket fails, stalls for 6.5 seconds or skips a sequence | HTTP backup catches up from the last confirmed sequence and retries the socket with backoff. A valid socket delivery stops polling. |
 | App, database or network becomes unavailable | The last confirmed score and timestamp stay visible. Once disconnected, chat, picks and questions pause. |
-| Connection returns | The app requests missing deliveries after its confirmed sequence. A first visit offline needs a previously cached shell and score. |
+| Connection returns | The app requests missing deliveries after its confirmed sequence. Offline viewing requires a previous online visit that cached the app and score. |
 | Redis disconnects | Each server repairs ball gaps from MongoDB. Clients refresh transient state after both broker connections recover. |
 | AI is unavailable | Validated prior lines or templates cover commentary. Known questions use computed facts. Configured moderation returns 503 when it cannot decide. |
 | WebGL is unavailable | A 2D view preserves filters and score access. |
@@ -167,7 +231,7 @@ The server draws one result per delivery inside the MongoDB transaction. No late
 
 ## Command reference
 
-Run commands from the repository root. Use `npm run` to print the current script list. The groups below are independent. You only need the quick start above to watch a local match.
+Run commands from the repository root. Use `npm run` to print the current script list. You only need the quick start above to watch a local match.
 
 ### Build and test without a running app
 
@@ -181,13 +245,11 @@ npm run test:integration
 npm run test:coverage
 npm run test:browser
 npm run test:outage
-node testing/public-deliveries.js
 npm run verify
 ```
 
 - `npm test` runs the Node test suite. Integration and coverage target smaller groups. Type checking covers selected JavaScript modules.
 - `verify` builds the frontend, runs the Node suite and runs the browser fan flow. It does not include the separate outage or Redis drills.
-- `node testing/public-deliveries.js` checks archived and recent HTTP results, socket replay and live fields against a running server. Set `BASE_URL` to check a hosted deployment.
 - `test:outage` stops and restarts only the app and MongoDB instances it creates. It checks score reconciliation and HTTP 503 during a database interruption.
 - Browser checks use an installed Edge browser by default. To use installed Chrome instead, set `$env:BROWSER_CHANNEL="chrome"` in PowerShell or `export BROWSER_CHANNEL=chrome` in Bash or Zsh before running them. Playwright Core does not install a browser for you.
 
@@ -195,6 +257,7 @@ npm run verify
 
 ```sh
 npm run verify:demo
+node testing/public-deliveries.js
 npm run test:visuals
 npm run test:accessibility
 node testing/reconnect.js
@@ -203,6 +266,8 @@ node testing/smoke-push.js
 node testing/hosted-fan.js
 node testing/innings-audit.js
 ```
+
+`node testing/public-deliveries.js` checks archived and recent HTTP results, socket replay and live fields against a running server. Set `BASE_URL` to check a hosted deployment.
 
 `verify:demo` groups reconnect, smoke and simulated push checks. The visuals test needs software WebGL or a capable GPU. The fan check creates a test account and prediction, then revokes its sessions. The innings audit needs at least one finished innings with a saved summary. It checks every ball and simulates two speech languages. The push test simulates delivery to a closed tab. Physical microphone and push delivery need real-device checks.
 
@@ -323,6 +388,20 @@ Import [the Postman collection](docs/Krikbuzz.postman_collection.json) into a pr
 | `POST /api/matches/demo/simulate` | Admin-only delivery |
 
 Only contiguous `ball` messages advance the cursor. Apply `update` patches to existing sequences. Invalid cursors return HTTP 400 or WebSocket close code 1008. The app initially requests 40 balls and retains the latest 60 in the browser.
+
+### Read a match from the terminal
+
+With the local demo running, try these requests in Bash or Zsh. They work without an account.
+
+```sh
+curl -sS http://localhost:3000/api/matches
+curl -sS "http://localhost:3000/api/matches/demo/balls?since=0&through=6"
+curl -sS http://localhost:3000/api/matches/demo/ask \
+  -H "Content-Type: application/json" \
+  -d '{"question":"Who is the top scorer?"}'
+```
+
+The first response is an array. Its first item contains the current `score`, `seq` and next prediction window. The second request returns up to six **deliveries**, which can include extras. The answer to the third request includes its own `innings` and `seq` because play may have moved on since the snapshot.
 
 ### Local administrator setup
 

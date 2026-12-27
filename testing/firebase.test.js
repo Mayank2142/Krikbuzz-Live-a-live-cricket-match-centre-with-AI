@@ -12,14 +12,15 @@ test("Firebase identity binding, reset privacy and provider failure", async (t) 
   const reply = (data) => async () =>
     Response.json(data, { status: data.error ? 400 : 200 });
   for (const method of ["signUp", "signInWithPassword"]) {
-    assert.equal(
-      await firebase(
-        method,
-        email,
-        "example123",
-        reply({ localId: "abc", email }),
+    assert.deepEqual(
+      await firebase(method, email, "example123", async (url) =>
+        Response.json(
+          url.includes(":lookup")
+            ? { users: [{ localId: "abc", email, passwordUpdatedAt: 123 }] }
+            : { localId: "abc", email, idToken: "mock" },
+        ),
       ),
-      "abc",
+      { firebaseId: "abc", passwordVersion: 123 },
     );
     await assert.rejects(
       firebase(

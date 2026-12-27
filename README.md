@@ -1,19 +1,19 @@
-# ![Krikbuzz Live — India vs Australia T20 match simulation](docs/match-centre.svg)
+# Krikbuzz Live
 
 <div align="center">
 
-[![Watch the demo](https://img.shields.io/badge/Watch_the_demo-C2FF69?style=for-the-badge&labelColor=063D35)](https://krikbuzz-live-t0rm.onrender.com)
+[![Open Krikbuzz Live](https://img.shields.io/badge/Open_Krikbuzz_Live-C2FF69?style=for-the-badge&labelColor=063D35)](https://krikbuzz-live-t0rm.onrender.com)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react)](frontend/main.jsx)
 [![Node.js 22](https://img.shields.io/badge/Node.js-22-83CD29?style=for-the-badge&logo=nodedotjs)](backend/server.js)
 [![MongoDB](https://img.shields.io/badge/MongoDB-00684A?style=for-the-badge&logo=mongodb&logoColor=white)](database/db.js)
 
-**[Watch the match](https://krikbuzz-live-t0rm.onrender.com) · [Quick start](#start-on-a-new-computer) · [Architecture](#architecture-diagram) · [API](#api-and-postman) · [Commands](#command-reference) · [Deployment](DEPLOY.md)**
+**[Live website](https://krikbuzz-live-t0rm.onrender.com) · [Play 3D cricket](https://krikbuzz-live-t0rm.onrender.com/game/index.html) · [Quick start](#start-on-a-new-computer) · [Architecture](#architecture-diagram) · [API](#api-and-postman) · [Commands](#command-reference) · [Deployment](DEPLOY.md)**
 
 </div>
 
-**How many runs will the next over bring?** Pick a range, follow the chase ball by ball and see how your call changes the leaderboard. Explore the wagon wheel or ask “Who is the top scorer?” while the match continues.
+Krikbuzz Live is a cricket match centre with real scorecards from CricketData.org, a ball-by-ball T20 demo, and a playable 3D cricket game. Follow the demo, predict the next over, chat with other fans, or ask questions about recorded deliveries. Chrome users can also subscribe to wicket alerts.
 
-Krikbuzz Live runs a continuous **India vs Australia T20 simulation** under match ID `demo`. The server draws one delivery at a time, normally every 2.3 seconds. Everyone connected to the same match sees the same recorded deliveries. AI can add commentary, while the cricket engine decides every result.
+Open **Current matches** on the live site for real innings totals, wickets, and overs. The provider feed can be delayed. The **India vs Australia T20 simulation** runs under match ID `demo` and delivers a ball approximately every 2.3 seconds. Everyone connected to the demo sees the same recorded deliveries. AI can add commentary, while the cricket engine decides every result.
 
 > [!TIP]
 > The hosted demo may take a minute to wake up. To play locally, you only need Git, Node.js and npm. The demo starts its own MongoDB replica set and works without AI credentials.
@@ -22,13 +22,13 @@ Krikbuzz Live runs a continuous **India vs Australia T20 simulation** under matc
 
 ## Screenshots
 
-[![Desktop scoreboard with the batting scorecard and prediction panel](docs/scorecard.png)](docs/scorecard.png)
+[![Krikbuzz Live desktop match centre with the demo scoreboard, scorecard, and predictions](docs/scorecard.png)](docs/scorecard.png)
 
-| Mobile match insights                                                                                                            | Squad batting splits                                                                                                            |
-| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| [<img src="docs/insights.png" alt="Dark mobile view with simulated shot paths and runs by over" width="210">](docs/insights.png) | [<img src="docs/squads.png" alt="Australia squad with runs, innings, best score and strike rate" width="350">](docs/squads.png) |
+| Current matches on mobile | Floodlight Six on desktop |
+| ------------------------- | ------------------------ |
+| [<img src="docs/current-matches.png" alt="Real cricket scorecards with runs, wickets, and overs on mobile" width="230">](docs/current-matches.png) | [<img src="docs/floodlight.png" alt="Floodlight Six 3D batting game with score, stadium, and timing controls" width="620">](docs/floodlight.png) |
 
-Select a screenshot for the full image. Scores and batting totals come from the demo. The stadium, shot directions and bounce locations illustrate play using simulated geometry.
+Screenshots captured in Google Chrome on the deployed site. Select an image to view it full size. The desktop match centre shows the simulation, and the mobile screenshot shows CricketData scorecards.
 
 ## Start on a new computer
 
@@ -450,8 +450,6 @@ To test the entire reset flow without sending mail, start a disposable Firebase 
 Run `node testing/account-ui.js` against a running demo to check the compact mobile layout. Speech recognition availability depends on the browser and language. Match answers are in English.
 
 ## Floodlight Six
-
-![Google Chrome preview of the playable stadium](docs/floodlight.png)
 
 Choose **Play Cricket** in the match navigation or open [the standalone HTML file](frontend/public/game/index.html) locally. It runs without a build. Chrome needs WebGL and network access to the pinned Three.js 0.160.0 script on jsDelivr. Three.js is MIT licensed. All game models, uniforms, billboards, crowd textures and sound effects are generated in the HTML. No downloaded game assets are required.
 

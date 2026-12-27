@@ -1,5 +1,6 @@
+import { recover } from "./recovery.js";
 import { randomInt } from "node:crypto";
-import { firstRound, release, outcome, limitRounds } from "../shared/beacon.js";
+import { firstRound, release, limitRounds } from "../shared/beacon.js";
 const cadence = 2300;
 import { MongoClient } from "mongodb";
 import { play, start, next, points, buckets } from "../backend/game.js";
@@ -87,13 +88,15 @@ const atomic = (fn) =>
   );
 // Read the signed round before opening a transaction. A concurrent commit
 // invalidates the read, so an event can never be applied to a later slot.
-export async function advanceTick(force = false, read = outcome) {
+export async function advanceTick(force = false, read = recover) {
   const m = await matches.findOne(demo, {
-    projection: { seq: 1, due: 1, round: 1 },
+    projection: { seq: 1, due: 1, round: 1, recoveryCount: 1 },
   });
   if (!m || (!force && Date.now() < m.due)) return;
   const recovery = m.round && release(m.round) <= Date.now();
-  const event = recovery ? await read(m.round) : undefined;
+  const event = recovery
+    ? await read(m.round, m.recoveryCount || 0)
+    : undefined;
   if (recovery) check(event != null, 503, "Missing signed delivery");
   const ball = await tick(force, event, {
     seq: m.seq,

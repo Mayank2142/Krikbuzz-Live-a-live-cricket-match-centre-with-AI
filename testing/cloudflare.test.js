@@ -15,7 +15,10 @@ test("Cloudflare credentials stay on the account endpoint and answers use curren
   });
   assert.equal(await moderate("Wonderful cricket!"), true);
   const score = play(start(), 1, 4).score;
-  assert.equal(await answer("Leading batter?", score), facts(score).top);
+  assert.equal(
+    await answer("Which batter leads the scoring charts right now?", score),
+    facts(score).top,
+  );
   assert.equal(requests.length, 2);
   for (const { url, opts } of requests) {
     assert.equal(
@@ -54,7 +57,10 @@ test("identical balls coalesce, but answers refresh from current scores", async 
   assert.equal(updates.length, 2);
   const later = play(b.score, 2, 4).score;
   for (const score of [b.score, later])
-    assert.equal(await answer("Score?", score), facts(score).score);
+    assert.equal(
+      await answer("How is the batting side doing on the scoreboard?", score),
+      facts(score).score,
+    );
   assert.equal(calls.length, 2);
 });
 test("daily question cap preserves moderation capacity", async (t) => {

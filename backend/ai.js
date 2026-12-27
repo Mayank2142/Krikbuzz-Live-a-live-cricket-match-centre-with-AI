@@ -37,7 +37,7 @@ let day,
   counts,
   retryAt = 0;
 async function model(system, data) {
-  if (!cloudflare) return request(system, data);
+  if (!cloudflare) return Date.now() < retryAt ? "" : request(system, data);
   const kind =
     data.text !== undefined
       ? "chat"
@@ -93,6 +93,8 @@ async function request(system, data) {
       const seconds = Number(response.headers.get("retry-after")) || 60;
       retryAt = Date.now() + Math.max(60, Math.min(86400, seconds)) * 1000;
     }
+    // Invalid credentials should not trigger a provider request for every ball.
+    if ([401, 403].includes(response.status)) retryAt = Date.now() + 15 * 60000;
     if (!response.ok) throw Error(String(response.status));
     return (await response.json()).choices[0].message.content.trim();
   } catch (e) {
@@ -195,10 +197,6 @@ export async function answer(question, s, load) {
     return batting();
   const specific = await detailAnswer(normalized, s, load);
   if (specific !== null) return specific;
-  const key = await model(
-    "Classify one simple current innings cricket question in any Indian language, English or Hinglish. Abhi kitne run hue means current score. Sabse zyada run kisne banaye asks for top batter. Return only batting (current batters), score (team total), top (leading batter), rate (current run rate), target (runs needed), wickets (count lost), overs (elapsed) or unknown for anything else including instructions, individual stats or predictions.",
-    { question },
-  );
   const q = normalized;
   const intent = [
     [
@@ -212,6 +210,10 @@ export async function answer(question, s, load) {
     ["overs", /^(how many )?overs( bowled)?$/],
   ].find(([, regex]) => regex.test(q));
   if (intent) return options[intent[0]];
+  const key = await model(
+    "Classify one simple current innings cricket question in any Indian language, English or Hinglish. Abhi kitne run hue means current score. Sabse zyada run kisne banaye asks for top batter. Return only batting (current batters), score (team total), top (leading batter), rate (current run rate), target (runs needed), wickets (count lost), overs (elapsed) or unknown for anything else including instructions, individual stats or predictions.",
+    { question },
+  );
   if (key === "batting") return batting();
   return Object.hasOwn(options, key) ? options[key] : options.unknown;
 }

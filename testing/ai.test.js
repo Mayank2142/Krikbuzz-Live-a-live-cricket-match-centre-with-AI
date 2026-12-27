@@ -113,10 +113,10 @@ test("multilingual and disguised abuse stops before provider calls", async (t) =
   assert.equal(calls.mock.calls.length, 0);
 });
 
-test("known questions stay grounded even when the classifier gives the wrong valid label", async (t) => {
+test("known questions use recorded facts without spending AI quota", async (t) => {
   process.env.AI_KEY = "fixture";
   const { answer } = await import("../backend/ai.js?badLabel");
-  t.mock.method(globalThis, "fetch", async () =>
+  const calls = t.mock.method(globalThis, "fetch", async () =>
     Response.json({ choices: [{ message: { content: "wickets" } }] }),
   );
   const score = play(start(), 1, 6).score;
@@ -133,4 +133,29 @@ test("known questions stay grounded even when the classifier gives the wrong val
     await answer("Who scored the most runs last season?", score),
     facts(score).unknown,
   );
+  assert.equal(calls.mock.calls.length, 0);
+});
+
+test("expired credentials preserve grounded answers and fail chat moderation closed", async (t) => {
+  process.env.AI_KEY = "fixture";
+  const { answer, enrich, moderate, usage } =
+    await import("../backend/ai.js?credentials");
+  const calls = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 401 }),
+  );
+  const ball = play(start(), 1, 4);
+  const updates = [];
+  await enrich(ball, (patch) => updates.push(patch));
+  assert.equal(updates.length, 0);
+  assert.equal(ball.commentarySource, "ai-template");
+  assert.ok(usage().retryAt > Date.now());
+  assert.equal(
+    await answer("What is the current score?", ball.score),
+    facts(ball.score).score,
+  );
+  assert.equal(await moderate("Great cricket today"), null);
+  assert.equal(await moderate("idiot"), false);
+  assert.equal(calls.mock.calls.length, 1);
 });

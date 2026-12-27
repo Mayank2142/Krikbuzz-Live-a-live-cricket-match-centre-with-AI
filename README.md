@@ -448,8 +448,38 @@ Run `node testing/account-ui.js` against a running demo to check the compact mob
 
 ## Floodlight Six
 
-Open [the standalone game](frontend/public/game/index.html) in Google Chrome, or use **Play now** below the match feed. The game opens in a new tab and keeps its score separate from the live match. WebGL and a network connection for the pinned Three.js CDN script are required. All geometry, styling and sound effects are generated locally.
+![Google Chrome preview of the playable stadium](docs/floodlight.png)
 
-Start an over, then tap, click or press Space as the marker enters the lime band. Early and late swings send the ball to opposite sides. Fours and sixes replay automatically. Next over keeps your score. Restart clears it.
+Choose **Play Cricket** in the match navigation or open [the standalone HTML file](frontend/public/game/index.html) locally. It runs without a build. Chrome needs WebGL and network access to the pinned Three.js 0.160.0 script on jsDelivr. Three.js is MIT licensed. All game models, uniforms, billboards, crowd textures and sound effects are generated in the HTML. No downloaded game assets are required.
 
-Run `node testing/game.js` after installing dependencies and Chrome. To test the built game with its production security headers, run `npm run build` and then `node testing/game.js --hosted`.
+- **Practice** starts in batting mode. Open the sliders button for setup, select a team and player, choose difficulty and start a Super Over or a 2, 5 or 10 over match. The opponent plays the other innings. The selected name labels your personal statistics.
+- **Batting** uses tap, click or Space in the mint timing band. Try a pull for short balls, cut outside off, or defend to reduce risk. Fours and sixes replay automatically unless reduced motion is selected.
+- **Bowling** uses line, length, speed and type selected before the next run-up. Time the release on the meter. Repeated deliveries become easier for the computer to read.
+- Pause, restart, mute or use fullscreen on supported browsers. Low graphics limits pixel density. Standalone practice stores no data on the match server.
+- **3D demo** lazily opens the spectator renderer. It receives ordered recorded deliveries from the match centre. The paths and field placements are illustrative. Generic simulation wickets have no recorded dismissal type. The replay shows its own score while catching up. The official demo score remains independent of playable results.
+
+### External data
+
+The demo always remains a simulation. **External feed** shows a separate read-only match. To connect your licensed provider, set `CRICKET_FEED_URL` to an HTTPS endpoint returning the format below. Set `CRICKET_FEED_TOKEN` only if it requires a bearer token. Leave both unset for the free demo. These variables belong on the server. Never use frontend environment variables for credentials.
+
+The adapter requests `?since=0` for an initial snapshot, then asks for subsequent deliveries by sequence every 5.1 seconds while open. Supply up to 250 consecutive deliveries per response, with increasing stable sequence numbers, Unix milliseconds, cumulative score and text commentary. A provider with a different schema needs a translation layer. Example fixture data follows.
+
+```json
+{"name":"Fixture A vs Fixture B","balls":[{"seq":1,"time":1770000000000,"kind":1,"runs":1,"score":{"runs":1,"wickets":0,"overs":"0.1"},"batter":"Batter A","bowler":"Bowler B","commentary":"Single to midwicket."}]}
+```
+
+Supported kinds include numerical 0, 1, 2, 3, 4, 6 and the strings W, Bowled, Caught, Run out, LBW, Stumped, Wd, Nb, Bye and Leg bye. The server sorts, deduplicates and rejects gaps. Data older than 45 seconds is marked delayed. No upstream data is used for demo predictions, chat or AI.
+
+### Verification and deployment
+
+Run these commands after `npm ci`. The last command needs a running `npm run demo` in another terminal.
+
+```sh
+npm run build
+node testing/game.js
+node testing/game.js --hosted --watch
+node --test testing/external.test.js testing/recovery-window.test.js testing/rejoin.test.js testing/vapid.test.js
+node testing/stadium.js
+```
+
+For Render, use the existing free Docker service and [deployment guide](DEPLOY.md). Deploy the tested commit manually. Check `/api/health`, `/api/ready` and `/game/index.html`. Keep VAPID keys stable across builds. The server verifies that the private key derives the configured public key. When rotating a pair, re-enable alerts on each device. Free hosting can take time to wake and replay signed outage rounds.

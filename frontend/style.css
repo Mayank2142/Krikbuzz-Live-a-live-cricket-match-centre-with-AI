@@ -1162,3 +1162,72 @@ dialog .field button:is(:hover, :focus, :active, [aria-pressed]) {
 .gameLink:hover b {
   background: white;
 }
+
+.matchNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0;
+  padding: 6px;
+  background: #0d243b;
+  border-radius: 18px;
+}
+.matchNav button,
+.matchNav a {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: white;
+  background: transparent;
+  font: 600 14px system-ui;
+  padding: 11px 15px;
+  min-height: 44px;
+  text-decoration: none;
+  flex: 1;
+  white-space: nowrap;
+}
+.matchNav button:hover,
+.matchNav button[aria-pressed="true"] {
+  background: #20516a;
+}
+.matchNav a {
+  background: #bcf768;
+  color: #0e2732;
+}
+.cinema {
+  position: relative;
+  background: #061329;
+  color: white;
+  border-radius: 18px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+.cinema iframe {
+  border: 0;
+  width: 100%;
+  height: clamp(380px, 58vh, 640px);
+  display: block;
+}
+.cinema button {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  color: white;
+  background: #103c54;
+}
+@media (max-width: 560px) {
+  .matchNav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .matchNav button,
+  .matchNav a {
+    padding: 7px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .matchNav > * {
+    transition: background 0.18s ease;
+  }
+}

@@ -1,3 +1,4 @@
+import { Stadium } from "./Stadium.jsx";
 import { languages } from "../shared/languages.js";
 import { useContinuity } from "./useContinuity.js";
 import { followMatch } from "./follow.js";
@@ -483,6 +484,7 @@ function App() {
         </div>
       </header>
       <main className="wrap">
+        <Stadium display={display} />
         {user?.role === "admin" && <Admin busy={busy} action={action} />}
         {error && !dialog.current?.open && (
           <div role="alert" className="err">
@@ -494,7 +496,7 @@ function App() {
         )}
         <div className="row title">
           <h1>India vs Australia</h1>
-          <span className="meta">T20 · Demo match</span>
+          <span className="meta">T20 · Simulated demo</span>
         </div>
         <Preferences
           unsubscribe={unsubscribe}
@@ -759,7 +761,9 @@ function App() {
                 >
                   <span>
                     <strong>Floodlight Six</strong>
-                    <small>Bat for one over in 3D · Opens in a new tab</small>
+                    <small>
+                      Bat or bowl against the computer · Opens in a new tab
+                    </small>
                   </span>
                   <b>Play now</b>
                 </a>

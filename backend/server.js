@@ -1,3 +1,4 @@
+import { external } from "./external.js";
 import { battingGame } from "./batting.js";
 import { publicBall } from "../shared/delivery.js";
 import { compact, situation } from "../shared/stats.js";
@@ -129,6 +130,7 @@ app.get("/api/admin/overview", auth, admin, async (req, res) => {
     ai: usage(),
   });
 });
+app.get("/api/external", external);
 app.get("/api/matches", async (req, res) => {
   const { seq, score, next } = await matches.findOne(demo);
   res.json([{ id: "demo", name: "India vs Australia", seq, score, next }]);

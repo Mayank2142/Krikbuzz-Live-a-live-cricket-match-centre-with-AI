@@ -42,8 +42,13 @@ export async function verify(round, data) {
   return [0, 0, 1, 1, 1, 2, 2, 3, 4, 4, 6, "W", "Wd", "Nb"][sample % 14];
 }
 
-export async function outcome(round, signal, request = fetch) {
-  if (!Number.isSafeInteger(round) || round < 1 || release(round) > Date.now())
+export async function outcome(
+  round,
+  signal,
+  request = fetch,
+  now = Date.now(),
+) {
+  if (!Number.isSafeInteger(round) || round < 1 || release(round) > now)
     throw Error("Round not released");
   const done = new AbortController();
   const timeout = AbortSignal.timeout(3200);

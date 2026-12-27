@@ -19,6 +19,22 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(origin.href);
   await page.locator("article").first().waitFor({ timeout: 10000 });
+  // The server sampled its clock between request and response. Use the
+  // lower bound on client-minus-server offset for conservative latency.
+  let offset = -Infinity;
+  for (let i = 0; i < 4; i++) {
+    const sent = Date.now();
+    const r = await fetch(new URL("/api/health", origin), {
+      cache: "no-store",
+    });
+    const time = Number(r.headers.get("x-match-time"));
+    assert.ok(
+      r.ok && Number.isSafeInteger(time) && time > 0,
+      "Missing clock sample",
+    );
+    offset = Math.max(offset, sent - time);
+    await r.text();
+  }
   const [{ seq }] = await api("");
   const url = new URL("/ws?matchId=demo&since=" + seq, origin);
   url.protocol = origin.protocol === "https:" ? "wss:" : "ws:";
@@ -32,7 +48,10 @@ try {
       ws.on("message", (raw) => {
         const m = JSON.parse(raw);
         if (m.type === "ball")
-          ws.deliveries.push({ seq: m.seq, delay: Date.now() - m.time });
+          ws.deliveries.push({
+            seq: m.seq,
+            delay: Date.now() - m.time - offset,
+          });
         if (m.type === "update" && m.commentary && m.seq > seq) {
           ws.lines.set(m.seq, m.commentary);
           updates.set(m.seq, m.commentary);
@@ -66,6 +85,7 @@ try {
   console.log({
     seq,
     head,
+    offsetLowerBoundMs: offset,
     samples: delays.length,
     min: delays[0],
     median: delays[100],

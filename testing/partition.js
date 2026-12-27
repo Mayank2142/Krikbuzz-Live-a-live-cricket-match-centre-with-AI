@@ -24,6 +24,9 @@ try {
     return route.continue();
   });
   await page.addInitScript(() => {
+    // A fast phone clock must not start failover during regular play.
+    const clock = Date.now.bind(Date);
+    Date.now = () => clock() + 600000;
     const Native = window.WebSocket;
     window.WebSocket = class extends Native {
       constructor(...args) {
@@ -39,15 +42,20 @@ try {
       document.querySelector(".hero .live")?.textContent.includes("Live") &&
       document.querySelector("article[data-seq]"),
   );
-  await page.waitForFunction(() => {
+  const before = await page
+    .locator("article[data-seq]")
+    .first()
+    .getAttribute("data-seq");
+  await page.waitForFunction((prior) => {
     const row = JSON.parse(localStorage.getItem("feed") || "[]")[0];
     return (
       row &&
       Number(document.querySelector("article[data-seq]")?.dataset.seq) ===
         row.seq &&
-      Date.now() - row.time < 900
+      row.seq > prior &&
+      !document.querySelector("[data-provisional]")
     );
-  });
+  }, Number(before));
   partition = true;
   const anchor = await page.evaluate(() => {
     window.partitioned = true;

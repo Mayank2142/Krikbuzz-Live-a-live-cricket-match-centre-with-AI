@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { play } from "../backend/game.js";
 import { firstRound, release, outcome, limitRounds } from "../shared/beacon.js";
 
 // Keep the provisional branch separate from the verified MongoDB cursor.
 // A missing in-flight delivery or a client-only partition can change the anchor.
 export function useContinuity(anchor) {
+  const cachedSeq = useRef(anchor?.seq);
   const [branch, setBranch] = useState(null);
   const seq = anchor?.seq,
     time = anchor?.time;
@@ -12,10 +13,13 @@ export function useContinuity(anchor) {
     if (
       !seq ||
       !Number.isSafeInteger(time) ||
-      Date.now() - time > limitRounds * 3000
+      (seq === cachedSeq.current && Date.now() - time > limitRounds * 3000)
     )
       return;
     const controller = new AbortController();
+    // Use elapsed time since receipt. Phone clock changes cannot shorten the gap.
+    const received = performance.now();
+    const now = () => time + Math.floor(performance.now() - received);
     let timer,
       latest = anchor,
       rows = [],
@@ -29,17 +33,17 @@ export function useContinuity(anchor) {
     const publish = (waiting = false) =>
       setBranch({ seq, time, rows, waiting, extended: count > limitRounds });
     function schedule() {
-      const delay = Math.max(0, release(round) - Date.now());
+      const delay = Math.max(0, release(round) - now());
       timer = setTimeout(draw, Math.min(30000, delay));
     }
     async function draw() {
       if (controller.signal.aborted) return;
-      if (release(round) > Date.now()) {
+      if (release(round) > now()) {
         schedule();
         return;
       }
       try {
-        const event = await outcome(round, controller.signal);
+        const event = await outcome(round, controller.signal, fetch, now());
         if (controller.signal.aborted) return;
         latest = {
           ...play(latest.score, latest.seq + 1, event),
@@ -62,11 +66,7 @@ export function useContinuity(anchor) {
         );
       }
     }
-    // Even a badly advanced device clock cannot obtain an unpublished signature.
-    timer = setTimeout(
-      schedule,
-      Math.max(0, Math.min(3100, time + 3100 - Date.now())),
-    );
+    timer = setTimeout(schedule, 3100);
     return () => {
       controller.abort();
       clearTimeout(timer);

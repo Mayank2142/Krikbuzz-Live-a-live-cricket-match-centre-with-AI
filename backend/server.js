@@ -80,7 +80,12 @@ app.use(
   }),
   express.json({ limit: "10kb" }),
 );
-app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+app.get("/api/health", (req, res) =>
+  res
+    .set("Cache-Control", "no-store")
+    .set("X-Match-Time", String(Date.now()))
+    .json({ status: "ok" }),
+);
 app.use("/api", (req, res, next) => {
   if (initialized) return next();
   res.set("Retry-After", "10").status(503).json({

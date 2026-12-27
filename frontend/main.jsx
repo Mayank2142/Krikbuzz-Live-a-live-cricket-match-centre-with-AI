@@ -605,20 +605,29 @@ function App() {
           logout={logout}
           action={action}
         />
-        {status !== "Live" && status !== "Provisional live" && (
-          <div role="status" className="recoveryNotice">
-            {feed[0] ? (
+        {status !== "Live" && (
+          <p role="status" className="recoveryNotice">
+            {recovery?.extended ? (
+              "Extended simulation only. These rounds exceed the official replay window."
+            ) : b?.provisional ? (
+              "Provisional score from signed public rounds. The official feed takes priority on reconnect."
+            ) : (
               <>
-                Last confirmed demo score ·{" "}
-                {new Date(feed[0].time).toLocaleString()} ·{" "}
+                {feed[0] && (
+                  <>
+                    Last confirmed demo score ·{" "}
+                    {new Date(feed[0].time).toLocaleString()} ·{" "}
+                  </>
+                )}
+                {navigator.onLine === false
+                  ? "Offline · saved data"
+                  : transport === "Connecting"
+                    ? "Connecting · free hosting can take a minute to wake"
+                    : transport}
               </>
-            ) : null}
-            {navigator.onLine === false
-              ? "Offline · saved data"
-              : transport === "Connecting"
-                ? "Connecting · free hosting can take a minute to wake"
-                : transport}
-          </div>
+            )}
+            {b && " Picks, questions and chat resume with the match server."}
+          </p>
         )}
         {s && <MiniScore s={s} status={connection} />}
         {!s ? (
@@ -694,16 +703,6 @@ function App() {
                 <strong>{b.overRuns} runs</strong>
               </div>
             </div>
-            {status !== "Live" && (
-              <p className="recoveryNotice" role="status">
-                {recovery?.extended
-                  ? "Extended simulation only. These rounds exceed the official replay window."
-                  : b.provisional
-                    ? "Provisional score from signed public rounds. The official feed takes priority on reconnect."
-                    : "Last confirmed score."}{" "}
-                Picks, questions and chat resume with the match server.
-              </p>
-            )}
             <div className="layout">
               <div className="left">
                 <Tabs tabs={tabs} icons={icons} active={tab} choose={T} />

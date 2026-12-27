@@ -28,6 +28,7 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "drand-client": "^1.4.2",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "framer-motion": "^15.0.3",

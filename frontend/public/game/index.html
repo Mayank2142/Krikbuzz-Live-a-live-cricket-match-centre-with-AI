@@ -1374,14 +1374,10 @@
         if (
           paused ||
           watching ||
-          e.target.tagName === "SELECT" ||
-          e.target.closest("dialog")
+          e.target.closest("dialog, select, input, a, button:not(#hit)")
         )
           return;
-        if (
-          e.code === "Space" &&
-          !["restart", "sound"].includes(document.activeElement.id)
-        ) {
+        if (e.code === "Space") {
           e.preventDefault();
           if (!e.repeat) input();
         }
@@ -1553,6 +1549,12 @@
             !Array.isArray(e.data?.deliveries)
           )
             return;
+          if (e.data.resync) {
+            if (e.data.deliveries[0]?.seq <= seen) return;
+            queue.length = 0;
+            active = null;
+            seen = 0;
+          }
           for (const d of e.data.deliveries) {
             if (!Number.isSafeInteger(d.seq) || d.seq <= seen || !d.score)
               continue;
@@ -1584,7 +1586,7 @@
         const d = active,
           u = clamp(elapsed / 0.68),
           v = clamp((elapsed - 0.68) / 1.33),
-          kind = d.kind || d.result;
+          kind = d.kind ?? d.result;
         const angle = Math.sin(d.seq * 2.17) * 0.94,
           side = angle < 0 ? -1 : 1;
         const bye = kind === "Bye" || kind === "Leg bye",

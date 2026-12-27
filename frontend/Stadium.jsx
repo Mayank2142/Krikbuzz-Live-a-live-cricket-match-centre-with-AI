@@ -3,30 +3,34 @@ import React, { useEffect, useState, useRef } from "react";
 function Screen({ balls }) {
   const frame = useRef(null),
     cursor = useRef(0);
-  const [ready, setReady] = useState(false);
+  const [loaded, setLoaded] = useState(0);
+  const [skipped, setSkipped] = useState(false);
   useEffect(() => {
-    if (!ready || !balls.length) return;
+    if (!loaded || !balls.length) return;
     const batch = balls
       .filter((b) => b.seq > cursor.current)
       .sort((a, b) => a.seq - b.seq);
     if (!batch.length) return;
-    if (!cursor.current) batch.splice(0, batch.length - 1);
-    const stop = batch.findIndex(
-      (b, i) =>
-        b.seq !== (i ? batch[i - 1].seq : cursor.current || b.seq - 1) + 1,
-    );
+    const resync = Boolean(cursor.current && batch[0].seq > cursor.current + 1);
+    if (!cursor.current || resync) batch.splice(0, batch.length - 1);
+    const first = !cursor.current || resync ? batch[0].seq : cursor.current + 1;
+    const stop = batch.findIndex((b, i) => b.seq !== first + i);
     if (stop !== -1) batch.splice(stop);
     if (batch.length) {
       frame.current.contentWindow.postMessage(
-        { deliveries: batch },
+        { deliveries: batch, resync },
         location.origin,
       );
       cursor.current = batch.at(-1).seq;
+      if (resync) setSkipped(true);
     }
-  }, [balls, ready]);
+  }, [balls, loaded]);
   return (
     <div className="cinema">
-      {!ready && <p role="status">Loading stadium…</p>}
+      {!loaded && <p role="status">Loading stadium…</p>}
+      {skipped && (
+        <p role="status">Replay resumed from the latest available delivery.</p>
+      )}
       <iframe
         allowFullScreen
         title="3D delivery replay"
@@ -34,7 +38,8 @@ function Screen({ balls }) {
         ref={frame}
         onLoad={() => {
           cursor.current = 0;
-          setReady(true);
+          setSkipped(false);
+          setLoaded((count) => count + 1);
         }}
       />
       <button onClick={() => frame.current.requestFullscreen?.()}>

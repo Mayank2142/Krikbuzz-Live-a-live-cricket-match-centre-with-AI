@@ -59,6 +59,12 @@ try {
       )
         window.tick((window.now += 50));
     }, label);
+  await p.locator("#pause").focus();
+  await p.keyboard.press("Space");
+  assert.equal(await p.locator("#pause").getAttribute("aria-label"), "Resume");
+  assert.equal(await value("hit"), "Start over");
+  await p.keyboard.press("Space");
+  assert.equal(await p.locator("#pause").getAttribute("aria-label"), "Pause");
   await p.locator("#sound").click();
   await p.locator("#hit").tap();
   for (let i = 0; i < 6; i++) {
@@ -165,6 +171,33 @@ try {
     await advance(16000);
     assert.equal(await value("left"), "#15");
     console.log("15 outcome playback passed");
+    await p.evaluate(() =>
+      window.postMessage(
+        {
+          resync: true,
+          deliveries: [
+            {
+              kind: 0,
+              seq: 92,
+              runs: 0,
+              score: { runs: 84, wickets: 2, overs: "10.3" },
+            },
+          ],
+        },
+        location.origin,
+      ),
+    );
+    await p.evaluate(
+      () =>
+        new Promise((resolve) => {
+          window.addEventListener("message", () => resolve(), { once: true });
+          window.postMessage(null, location.origin);
+        }),
+    );
+    await advance(100);
+    assert.equal(await value("left"), "#92");
+    assert.equal(await value("score"), "84 / 2");
+    console.log("Spectator recovered after a replay gap");
   }
 } finally {
   server?.close();

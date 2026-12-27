@@ -16,7 +16,7 @@ import {
   init,
   client,
   jobs,
-  tick,
+  advanceTick,
   matches,
   demo,
   balls,
@@ -68,7 +68,13 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         "upgrade-insecure-requests": null,
-        "connect-src": ["'self'", "ws:", "wss:"],
+        "connect-src": [
+          "'self'",
+          "ws:",
+          "wss:",
+          "https://api.drand.sh",
+          "https://api3.drand.sh",
+        ],
       },
     },
   }),
@@ -342,7 +348,7 @@ api.post("/ask", limit("ask", 40), async (req, res) => {
 });
 const drain = worker(emit);
 async function advance(force) {
-  const b = await tick(force);
+  const b = await advanceTick(force);
   if (!b) return;
   emit(publicBall(b));
   notify(b).catch(() => console.warn("Push dispatch failed"));
@@ -396,7 +402,8 @@ async function loop() {
     const b = await advance(false);
     if (b) delay = Math.max(50, b.nextAt - Date.now());
   } catch (e) {
-    console.error(e.message);
+    delay = 1000;
+    console.warn("Delivery retry", e.name);
   }
   setTimeout(loop, delay);
 }

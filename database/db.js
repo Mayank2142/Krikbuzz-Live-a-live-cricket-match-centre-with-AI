@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+import { firstRound, release, outcome, limitRounds } from "../shared/beacon.js";
 const cadence = 2300;
 import { MongoClient } from "mongodb";
 import { play, start, next, points, buckets } from "../backend/game.js";
@@ -83,20 +85,59 @@ const atomic = (fn) =>
       writeConcern: { w: "majority" },
     }),
   );
-export async function tick(force = false, event) {
+// Read the signed round before opening a transaction. A concurrent commit
+// invalidates the read, so an event can never be applied to a later slot.
+export async function advanceTick(force = false, read = outcome) {
+  const m = await matches.findOne(demo, {
+    projection: { seq: 1, due: 1, round: 1 },
+  });
+  if (!m || (!force && Date.now() < m.due)) return;
+  const recovery = m.round && release(m.round) <= Date.now();
+  const event = recovery ? await read(m.round) : undefined;
+  if (recovery) check(event != null, 503, "Missing signed delivery");
+  const ball = await tick(force, event, {
+    seq: m.seq,
+    round: recovery ? m.round : null,
+  });
+  if (force) check(ball, 409, "Delivery already advanced. Retry.");
+  return ball;
+}
+export async function tick(force = false, event, guard) {
   return atomic(async (opts) => {
     const m = await matches.findOneAndUpdate(
-      { ...demo, ...(force ? {} : { due: { $lte: Date.now() } }) },
+      {
+        ...demo,
+        ...(guard ? { seq: guard.seq } : {}),
+        ...(force ? {} : { due: { $lte: Date.now() } }),
+      },
       { $inc: { seq: 1, version: 1 } },
       opts,
     );
     if (!m) return;
-    // Ignore previously disclosed legacy plans, including on a rolling upgrade.
-    // Draw one result only. Catch up within the locked over, then give the
-    // next over its full prediction window, even after prolonged downtime.
-    const b = play(m.score, m.seq + 1, event);
-    const catchUp = !force && m.inOver && !b.complete && !b.score.ended;
-    const nextAt = (catchUp ? m.due : b.time) + cadence;
+    // Never draw a normal ball after its emergency round became public.
+    check(
+      !(guard && m.round && release(m.round) <= Date.now() && !guard.round),
+      409,
+      "Delivery switched to recovery. Retry.",
+    );
+    const b = play(
+      m.score,
+      m.seq + 1,
+      event ??
+        [0, 0, 1, 1, 1, 2, 2, 3, 4, 4, 6, "W", "Wd", "Nb"][randomInt(14)],
+    );
+    let nextAt = b.time + cadence;
+    let round = firstRound(b.time);
+    if (guard?.round) {
+      b.outageRound = guard.round;
+      b.recoveryCount = (m.recoveryCount || 0) + 1;
+      if (b.recoveryCount < limitRounds && release(guard.round + 1) <= b.time) {
+        round = guard.round + 1;
+        nextAt = release(round);
+      }
+    } else if (!guard && !force && m.inOver && !b.complete && !b.score.ended) {
+      nextAt = m.due + cadence;
+    }
     await balls.insertOne({ ...b }, opts);
     if (b.score.ended && b.innings % 2 === 0)
       await resultsStore.insertOne(
@@ -111,6 +152,9 @@ export async function tick(force = false, event) {
           score: b.score,
           next: b.next,
           due: nextAt,
+          round: guard ? round : null,
+          recoveryCount:
+            guard?.round && round === guard.round + 1 ? b.recoveryCount : 0,
           inOver: !b.complete && !b.score.ended,
         },
         $unset: { reserve: "" },
@@ -153,6 +197,11 @@ export function predict(user, { innings, over, bucket }) {
       demo,
       { $inc: { version: 1 } },
       opts,
+    );
+    check(
+      !m.round || Date.now() < m.due,
+      409,
+      "Waiting for the current delivery.",
     );
     const target = m.seq ? next(m.score) : m.next;
     check(

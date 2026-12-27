@@ -4,6 +4,7 @@ COPY package*.json ./
 ENV MONGOMS_DISABLE_POSTINSTALL=1
 RUN npm ci --no-audit
 COPY shared ./shared
+COPY backend/game.js backend/commentary.json ./backend/
 COPY frontend ./frontend
 RUN npm run build && npm prune --omit=dev
 

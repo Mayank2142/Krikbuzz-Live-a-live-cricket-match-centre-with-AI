@@ -21,6 +21,8 @@ const fields = [
   "summary",
   "summarySource",
   "time",
+  "outageRound",
+  "recoveryCount",
 ];
 export function publicBall(ball) {
   const delivery = {};

@@ -9,6 +9,7 @@ const chain = {
 };
 export const relays = ["https://api.drand.sh", "https://api3.drand.sh"];
 const genesis = 1692803367000;
+export const limitRounds = 120;
 export const period = 3000;
 export const release = (round) => genesis + (round - 1) * period;
 export const firstRound = (time) =>

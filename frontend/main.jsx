@@ -86,6 +86,7 @@ function App() {
     [listening, setListening] = useState(false),
     [question, H] = useState(""),
     [alerts, N] = useState(false),
+    [alertStatus, describeAlerts] = useState(""),
     [busy, D] = useState(false);
   const dialog = useRef(),
     alertRef = useRef(false),
@@ -145,10 +146,17 @@ function App() {
     tab === 3,
   ]);
   useEffect(() => {
-    if (navigator.serviceWorker && window.PushManager)
+    if (
+      navigator.serviceWorker &&
+      window.PushManager &&
+      Notification.permission === "granted"
+    )
       navigator.serviceWorker.ready
         .then((r) => r.pushManager.getSubscription())
-        .then((s) => N(!!s))
+        .then((s) => {
+          N(!!s);
+          if (s) describeAlerts("Wicket alerts enabled");
+        })
         .catch(() => {});
   }, []);
   function keepSummary(x) {
@@ -191,7 +199,11 @@ function App() {
         F((old) => [x, ...old].slice(0, 60));
         if (!fresh || Math.abs(Date.now() - x.time) > 5000) return;
         if (!document.hidden) show(x);
-        if (alertRef.current && x.wicket)
+        if (
+          alertRef.current &&
+          x.wicket &&
+          Notification.permission === "granted"
+        )
           navigator.serviceWorker?.ready
             .then((r) =>
               r.showNotification("Wicket! " + x.batter, {
@@ -326,6 +338,7 @@ function App() {
     }
   }
   function logout() {
+    describeAlerts("");
     alertRef.current = false;
     N(false);
     cache("session", null);
@@ -412,10 +425,17 @@ function App() {
           <div className="row">
             <button
               disabled={busy}
+              title={alertStatus || "Wicket alerts"}
               aria-label="Wicket alerts"
               aria-pressed={alerts}
               onClick={() =>
                 action(async () => {
+                  describeAlerts("");
+                  if (alertRef.current) {
+                    alertRef.current = false;
+                    N(false);
+                    return;
+                  }
                   if (
                     !("Notification" in window) ||
                     !navigator.serviceWorker ||
@@ -460,12 +480,37 @@ function App() {
                         old = null;
                       }
                     }
-                    const sub =
-                      old ||
-                      (await reg.pushManager.subscribe({
-                        userVisibleOnly: true,
-                        applicationServerKey: publicKey,
-                      }));
+                    let sub = old;
+                    if (!sub) {
+                      const raw = atob(
+                        publicKey.replaceAll("-", "+").replaceAll("_", "/") +
+                          "=",
+                      );
+                      const applicationServerKey = Uint8Array.from(raw, (c) =>
+                        c.charCodeAt(0),
+                      );
+                      try {
+                        sub = await reg.pushManager.subscribe({
+                          userVisibleOnly: true,
+                          applicationServerKey,
+                        });
+                      } catch (err) {
+                        if (
+                          err.name !== "AbortError" ||
+                          Notification.permission !== "granted"
+                        )
+                          throw err;
+                        sub = await reg.pushManager.getSubscription();
+                        if (!sub) {
+                          alertRef.current = true;
+                          N(true);
+                          describeAlerts(
+                            "Tab alerts only. Chrome could not register background push. Check site permissions and your connection. Turn alerts off and on to retry.",
+                          );
+                          return;
+                        }
+                      }
+                    }
                     try {
                       await api("push", sub.toJSON());
                     } catch (err) {
@@ -473,8 +518,14 @@ function App() {
                       throw err;
                     }
                     N(true);
+                    describeAlerts("Background wicket alerts enabled");
                     return;
                   }
+                  describeAlerts(
+                    alerts
+                      ? ""
+                      : "Tab alerts only. Background push unavailable.",
+                  );
                   alertRef.current = !alerts;
                   N(!alerts);
                 })
@@ -501,6 +552,11 @@ function App() {
         </div>
       </header>
       <main className="wrap">
+        {alertStatus && (
+          <p role="status" className="meta">
+            {alertStatus}
+          </p>
+        )}
         <Stadium display={display} />
         {user?.role === "admin" && <Admin busy={busy} action={action} />}
         {error && !dialog.current?.open && (

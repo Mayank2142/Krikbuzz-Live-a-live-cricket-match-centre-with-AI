@@ -382,6 +382,42 @@ dialog input {
     margin-bottom: 10px;
   }
 }
+.matchNav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+.provider {
+  padding: 18px 0;
+}
+.fixtures {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(95%, 365px);
+  gap: 14px;
+  overflow: auto;
+  scroll-snap-type: x proximity;
+  padding: 12px 0;
+}
+.fixtures article {
+  display: block;
+  white-space: normal;
+  border: 1px solid #69958d55;
+  padding: 18px;
+  border-radius: 16px;
+  scroll-snap-align: start;
+}
+.fixtures h3 {
+  margin: 10px 0;
+}
+.fixtures .row {
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.fixtures p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 @media (max-width: 600px) {
   body {
     font-size: 14px;

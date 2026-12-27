@@ -1,3 +1,4 @@
+import { CricketData } from "./CricketData.jsx";
 import React, { useEffect, useState, useRef } from "react";
 function Screen({ balls }) {
   const frame = useRef(null),
@@ -114,7 +115,7 @@ export function Stadium({ display }) {
         role="navigation"
         aria-label="Cricket experiences"
       >
-        {["Scores", "3D demo", "External feed"].map((x) => (
+        {["Scores", "3D demo", "Current matches", "External feed"].map((x) => (
           <button key={x} aria-pressed={mode === x} onClick={() => choose(x)}>
             {x}
           </button>
@@ -130,6 +131,7 @@ export function Stadium({ display }) {
           <Screen balls={display} />
         </>
       )}
+      {mode === "Current matches" && <CricketData />}
       {mode === "External feed" && <External />}
     </>
   );

@@ -1,3 +1,4 @@
+import { cricketScores } from "./cricketdata.js";
 import { external } from "./external.js";
 import { battingGame } from "./batting.js";
 import { publicBall } from "../shared/delivery.js";
@@ -130,6 +131,10 @@ app.get("/api/admin/overview", auth, admin, async (req, res) => {
     ai: usage(),
   });
 });
+app.get(
+  "/api/cricketdata",
+  cricketScores(client.db().collection("providerScores")),
+);
 app.get("/api/external", external);
 app.get("/api/matches", async (req, res) => {
   const { seq, score, next } = await matches.findOne(demo);

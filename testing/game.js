@@ -88,6 +88,49 @@ try {
   assert.equal(await value("over"), "Over 2");
   await p.locator("#restart").click();
   assert.equal(await value("score"), "0 / 0");
+  if (process.argv.includes("--watch")) {
+    await p.goto(
+      (process.env.GAME_URL ||
+        pathToFileURL("frontend/public/game/index.html").href) + "?watch",
+    );
+    const kinds = [
+      0,
+      1,
+      2,
+      3,
+      4,
+      6,
+      "Bowled",
+      "Caught",
+      "Run out",
+      "LBW",
+      "Stumped",
+      "Wd",
+      "Nb",
+      "Bye",
+      "Leg bye",
+    ];
+    await p.evaluate(
+      (kinds) =>
+        window.postMessage(
+          {
+            deliveries: kinds.map((kind, i) => ({
+              kind,
+              seq: i + 1,
+              runs: typeof kind === "number" ? kind : 1,
+              score: { runs: i, wickets: 0, overs: "1.0" },
+            })),
+          },
+          "*",
+        ),
+      kinds,
+    );
+    await p.waitForTimeout(100);
+    await p.evaluate(() => (window.now = performance.now()));
+    await advance(16000);
+    assert.equal(await value("left"), "#15");
+    console.log("15 outcome playback passed");
+  }
 } finally {
   server?.close();
   await browser.close();

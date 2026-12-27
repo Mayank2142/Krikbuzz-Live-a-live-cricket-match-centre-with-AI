@@ -13,7 +13,7 @@ export async function battingGame(req, res, next) {
     res
       .set(
         "Content-Security-Policy",
-        `default-src 'none'; script-src 'sha256-${hash}' https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'`,
+        `default-src 'none'; script-src 'sha256-${hash}' https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'self'`,
       )
       .type("html")
       .send(html);

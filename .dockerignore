@@ -10,4 +10,5 @@
 !backend/commentary.json
 !database/
 !database/db.js
+!database/recovery.js
 **/.env*

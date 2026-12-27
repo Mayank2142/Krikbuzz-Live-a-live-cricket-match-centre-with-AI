@@ -17,8 +17,12 @@ test("concurrent visitors, restart and provider failure share one quota", async 
       return doc;
     },
   };
+  const requested = Promise.withResolvers();
+  const release = Promise.withResolvers();
   const upstream = async () => {
     if (++count > 1) throw Error("Unavailable");
+    requested.resolve();
+    await release.promise;
     return Response.json({
       status: "success",
       data: [
@@ -35,7 +39,9 @@ test("concurrent visitors, restart and provider failure share one quota", async 
   };
   let result;
   const res = {
-    set() {},
+    set() {
+      return this;
+    },
     status() {
       return this;
     },
@@ -44,7 +50,12 @@ test("concurrent visitors, restart and provider failure share one quota", async 
     },
   };
   const read = () => cricketScores(store, "fixture", upstream)({}, res);
-  await Promise.all(Array.from({ length: 50 }, read));
+  const refresh = read();
+  await requested.promise;
+  await Promise.all(Array.from({ length: 49 }, read));
+  assert.deepEqual(result, { status: "refreshing" });
+  release.resolve();
+  await refresh;
   assert.equal(count, 1);
   assert.equal(result.matches[0].scores[0].runs, 32);
   doc.nextAt = 0;

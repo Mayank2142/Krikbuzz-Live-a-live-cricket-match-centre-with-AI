@@ -10,17 +10,29 @@ export function CricketData() {
     async function sync() {
       clearTimeout(timer);
       if (abort.signal.aborted || document.hidden || pending) return;
+      if (!navigator.onLine) {
+        setState("Offline");
+        return;
+      }
       pending = true;
       let delay = 60000;
       try {
         const r = await fetch("/api/cricketdata", {
           signal: AbortSignal.any([abort.signal, AbortSignal.timeout(60000)]),
         });
-        if (r.status === 503) {
-          setState("Current matches unavailable · demo scores below");
-          throw Object.assign(Error(), { unavailable: true });
+        if (!r.ok) {
+          const body = await r.json().catch(() => ({}));
+          if (abort.signal.aborted) return;
+          const seconds = Number(r.headers.get("Retry-After"));
+          if (seconds > 0)
+            delay = Math.max(3000, Math.min(60000, seconds * 1000));
+          setState(
+            body.status === "refreshing"
+              ? "Fetching scorecards…"
+              : "Current matches unavailable · retrying",
+          );
+          return;
         }
-        if (!r.ok) throw Error();
         const data = await r.json();
         if (abort.signal.aborted) return;
         setPage(data);
@@ -34,28 +46,40 @@ export function CricketData() {
           30000,
           Math.min(960000, data.nextAt - Date.now() + 1000),
         );
-      } catch (error) {
-        if (!abort.signal.aborted && !error.unavailable)
-          setState("Connection interrupted · retrying");
+      } catch {
+        if (!abort.signal.aborted)
+          setState(
+            navigator.onLine ? "Connection interrupted · retrying" : "Offline",
+          );
       } finally {
         pending = false;
+        if (!abort.signal.aborted && navigator.onLine)
+          timer = setTimeout(sync, delay);
       }
-      if (!abort.signal.aborted) timer = setTimeout(sync, delay);
+    }
+    function offline() {
+      clearTimeout(timer);
+      setState("Offline");
     }
     sync();
     document.addEventListener("visibilitychange", sync);
     window.addEventListener("online", sync);
+    window.addEventListener("offline", offline);
     return () => {
       clearTimeout(timer);
       abort.abort();
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("online", sync);
+      window.removeEventListener("offline", offline);
     };
   }, []);
   return (
     <section className="provider">
       <h2>Current matches</h2>
-      <p role="status">CricketData.org · {state}</p>
+      <p role="status">
+        CricketData.org · {state}
+        {state === "Offline" && page ? " · last saved scores" : ""}
+      </p>
       {page?.fetchedAt && (
         <small>
           Scorecards fetched {new Date(page.fetchedAt).toLocaleString()} · 16

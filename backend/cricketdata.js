@@ -1,4 +1,5 @@
 const interval = 16 * 60 * 1000;
+const requestTimeout = 8500;
 export function snapshot(response, fetchedAt) {
   if (response.status !== "success" || !Array.isArray(response.data))
     throw Error("Invalid provider response");
@@ -70,7 +71,7 @@ export function cricketScores(
           url.searchParams.set("apikey", key);
           const response = await request(url, {
             redirect: "error",
-            signal: AbortSignal.timeout(8500),
+            signal: AbortSignal.timeout(requestTimeout),
           });
           if (!response.ok) throw Error();
           const data = await response.json();
@@ -90,8 +91,13 @@ export function cricketScores(
         }
       }
       const record = await cache.findOne(identity);
-      if (!record?.result)
-        return res.status(502).json({ nextAt: record?.nextAt });
+      if (!record?.result) {
+        const reading = !slot && Date.now() - record?.attempt < requestTimeout;
+        return res
+          .set("Retry-After", reading ? "3" : "60")
+          .status(reading ? 503 : 502)
+          .json({ status: reading ? "refreshing" : "unavailable" });
+      }
       res.json({
         ...record.result,
         delayed: record.result.fetchedAt < record.attempt,

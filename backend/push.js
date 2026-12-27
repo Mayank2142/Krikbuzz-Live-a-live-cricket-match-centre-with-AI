@@ -1,3 +1,4 @@
+import { validPair } from "./vapid.js";
 import * as webpush from "web-push";
 import { createHash } from "node:crypto";
 import { client, check } from "../database/db.js";
@@ -7,7 +8,9 @@ const {
   VAPID_PRIVATE_KEY: privateKey,
   VAPID_SUBJECT: subject,
 } = process.env;
-let enabled = !!(publicKey && privateKey && subject);
+let enabled = validPair(publicKey, privateKey, subject);
+if (!enabled && (privateKey || publicKey || subject))
+  console.warn("Push disabled: incomplete or mismatched VAPID identity");
 if (enabled) {
   try {
     webpush.setVapidDetails(subject, publicKey, privateKey);

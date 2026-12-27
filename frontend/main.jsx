@@ -427,7 +427,7 @@ function App() {
                   const reg = await navigator.serviceWorker.ready;
                   const { publicKey } = await api("push/key");
                   if (reg.pushManager && publicKey) {
-                    const old = await reg.pushManager.getSubscription();
+                    let old = await reg.pushManager.getSubscription();
                     if (alerts) {
                       if (old) {
                         if (user)
@@ -443,6 +443,23 @@ function App() {
                       return;
                     }
                     if (!user) return openDialog();
+                    if (old) {
+                      const bytes = old.options.applicationServerKey;
+                      const actual = bytes
+                        ? btoa(String.fromCharCode(...new Uint8Array(bytes)))
+                            .replaceAll("+", "-")
+                            .replaceAll("/", "_")
+                            .replace(/=+$/, "")
+                        : "";
+                      if (
+                        actual !== publicKey ||
+                        (old.expirationTime && old.expirationTime <= Date.now())
+                      ) {
+                        await api("push", { endpoint: old.endpoint }, "DELETE");
+                        await old.unsubscribe();
+                        old = null;
+                      }
+                    }
                     const sub =
                       old ||
                       (await reg.pushManager.subscribe({

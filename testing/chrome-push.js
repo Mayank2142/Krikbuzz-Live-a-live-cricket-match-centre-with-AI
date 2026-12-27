@@ -1,14 +1,15 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const base = process.env.BASE_URL || "http://localhost:3000";
-const browser = await chromium.launch({
+const browser = await chromium.launchPersistentContext("", {
+  permissions: ["notifications"],
   channel: "chrome",
   headless: false,
   ignoreDefaultArgs: ["--disable-background-networking"],
   args: ["--window-size=750,780"],
 });
 try {
-  const context = await browser.newContext({ permissions: ["notifications"] });
+  const context = browser;
   const p = await context.newPage();
   await p.goto(base, { timeout: 90000 });
   const worker = await context

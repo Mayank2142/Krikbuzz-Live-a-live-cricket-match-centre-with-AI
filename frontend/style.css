@@ -1095,3 +1095,41 @@ dialog [role="alert"] {
     }
   }
 }
+dialog .field button:is(:hover, :focus, :active, [aria-pressed]) {
+  background: #00634e;
+  color: white;
+  min-width: 54px;
+  white-space: nowrap;
+}
+.askOptions {
+  display: grid;
+  gap: 14px;
+  margin-block: 16px;
+}
+.questions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.questions .prompt {
+  margin: 0;
+  flex: 0 1 auto;
+  min-height: 40px;
+}
+.askOptions label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-weight: 650;
+  border-top: 1px solid #789d963d;
+  padding-top: 14px;
+}
+.askOptions select {
+  flex: 1;
+  min-width: 120px;
+}
+.askOptions small {
+  color: inherit;
+  line-height: 1.55;
+}

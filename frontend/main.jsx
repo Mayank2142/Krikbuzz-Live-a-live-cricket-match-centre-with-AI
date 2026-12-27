@@ -393,7 +393,19 @@ function App() {
       <header>
         <div className="wrap row">
           <strong className="logo">
-            <Activity />
+            <svg
+              viewBox="0 0 32 32"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M4 22 17 9l6 6-13 13q-2 2-6-6Z" fill="currentColor" />
+              <path d="M20 12 29 3" />
+              <circle cx="24" cy="24" r="4.5" stroke="white" />
+              <path d="m21 27 6-6" stroke="white" strokeWidth="1.5" />
+            </svg>
             krikbuzz <small>LIVE</small>
           </strong>
           <div className="row">
@@ -803,41 +815,45 @@ function App() {
                       ))}
                     </details>
                   )}
-                  {[
-                    "Who is the top scorer?",
-                    "Current run rate?",
-                    "Current partnership?",
-                    "How many boundaries?",
-                    "Last completed over?",
-                  ].map((q) => (
-                    <button
-                      className="prompt"
-                      disabled={busy || listening || status !== "Live"}
-                      key={q}
-                      onClick={() => ask(q)}
-                    >
-                      {q}
-                    </button>
-                  ))}
-                  {speech && (
-                    <label>
-                      Voice language{" "}
-                      <select
-                        disabled={listening}
-                        value={language}
-                        onChange={(e) => setLanguage(e.target.value)}
-                      >
-                        {languages.map(([code, label]) => (
-                          <option key={code} value={code + "-IN"}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  <small>
-                    Ask in your language. Answers appear in English.
-                  </small>
+                  <div className="askOptions">
+                    <div className="questions">
+                      {[
+                        "Who is the top scorer?",
+                        "Current run rate?",
+                        "Current partnership?",
+                        "How many boundaries?",
+                        "Last completed over?",
+                      ].map((q) => (
+                        <button
+                          className="prompt"
+                          disabled={busy || listening || status !== "Live"}
+                          key={q}
+                          onClick={() => ask(q)}
+                        >
+                          {q}
+                        </button>
+                      ))}
+                    </div>
+                    {speech && (
+                      <label>
+                        Voice language{" "}
+                        <select
+                          disabled={listening}
+                          value={language}
+                          onChange={(e) => setLanguage(e.target.value)}
+                        >
+                          {languages.map(([code, label]) => (
+                            <option key={code} value={code + "-IN"}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <small>
+                      Ask in your language. Answers appear in English.
+                    </small>
+                  </div>
                   <p role="status">{listening ? "Listening…" : answer}</p>
                   <form
                     onSubmit={(e) => {

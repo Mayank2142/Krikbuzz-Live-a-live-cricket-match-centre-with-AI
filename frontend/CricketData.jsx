@@ -5,10 +5,12 @@ export function CricketData() {
   const [state, setState] = useState("Checking for updates…");
   useEffect(() => {
     const abort = new AbortController();
-    let timer;
+    let timer,
+      pending = false;
     async function sync() {
       clearTimeout(timer);
-      if (abort.signal.aborted || document.hidden) return;
+      if (abort.signal.aborted || document.hidden || pending) return;
+      pending = true;
       let delay = 60000;
       try {
         const r = await fetch("/api/cricketdata", {
@@ -16,7 +18,7 @@ export function CricketData() {
         });
         if (r.status === 503) {
           setState("Current matches unavailable · demo scores below");
-          return;
+          throw Object.assign(Error(), { unavailable: true });
         }
         if (!r.ok) throw Error();
         const data = await r.json();
@@ -32,18 +34,22 @@ export function CricketData() {
           30000,
           Math.min(960000, data.nextAt - Date.now() + 1000),
         );
-      } catch {
-        if (!abort.signal.aborted)
+      } catch (error) {
+        if (!abort.signal.aborted && !error.unavailable)
           setState("Connection interrupted · retrying");
+      } finally {
+        pending = false;
       }
       if (!abort.signal.aborted) timer = setTimeout(sync, delay);
     }
     sync();
     document.addEventListener("visibilitychange", sync);
+    window.addEventListener("online", sync);
     return () => {
       clearTimeout(timer);
       abort.abort();
       document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("online", sync);
     };
   }, []);
   return (
@@ -61,7 +67,14 @@ export function CricketData() {
         {page?.matches?.map((m) => (
           <article key={m.id}>
             <small>
-              {m.format.toUpperCase()} · {m.live ? "In progress" : "Fixture"}
+              {m.format.toUpperCase()} ·{" "}
+              {m.ended
+                ? "Completed"
+                : m.live
+                  ? "In progress"
+                  : m.scores.length
+                    ? "Scorecard"
+                    : "Fixture"}
             </small>
             <h3>{m.name}</h3>
             {m.scores.map((s, i) => (

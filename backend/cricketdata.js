@@ -16,6 +16,7 @@ export function snapshot(response, fetchedAt) {
         id: m.id.slice(0, 90),
         name: m.name.slice(0, 180),
         status: m.status.slice(0, 280),
+        ended: m.matchEnded === true,
         live: m.matchStarted === true && m.matchEnded === false,
         format: String(m.matchType || "").slice(0, 16),
         scores: (Array.isArray(m.score) ? m.score : [])

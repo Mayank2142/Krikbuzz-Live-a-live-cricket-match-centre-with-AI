@@ -26,3 +26,5 @@ services:
         sync: false
       - key: VAPID_SUBJECT
         sync: false
+      - key: CRICKETDATA_API_KEY
+        sync: false

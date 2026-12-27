@@ -77,7 +77,13 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         "upgrade-insecure-requests": null,
-        ...(authOrigin ? { "frame-src": ["'self'", authOrigin] } : {}),
+        ...(authOrigin
+          ? {
+              // Firebase's web popup resolver loads the Google API iframe client.
+              "script-src": ["'self'", "https://apis.google.com"],
+              "frame-src": ["'self'", authOrigin],
+            }
+          : {}),
         "connect-src": [
           "'self'",
           "ws:",

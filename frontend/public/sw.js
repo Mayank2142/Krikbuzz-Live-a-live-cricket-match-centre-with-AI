@@ -98,6 +98,12 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
-      .then((list) => list[0]?.focus() || self.clients.openWindow("/")),
+      .then((list) => {
+        const scorecard = list.find(({ url }) => {
+          const page = new URL(url);
+          return page.origin === self.location.origin && page.pathname === "/";
+        });
+        return scorecard?.focus() || self.clients.openWindow("/");
+      }),
   );
 });

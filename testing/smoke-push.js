@@ -18,6 +18,7 @@ try {
   const recorded = await worker.evaluate(async (data) => {
     let notification,
       opened,
+      focused,
       closed = false;
     self.registration.showNotification = async (title, options) => {
       notification = { title, ...options };
@@ -40,11 +41,41 @@ try {
         },
       },
     });
-    return { notification, opened, closed };
+    const clickWithGameOpen = async () => {
+      self.clients.matchAll = async () => [
+        {
+          url: self.location.origin + "/game/index.html",
+          focus: () => {
+            focused = "game";
+          },
+        },
+      ];
+      opened = null;
+      await dispatch("notificationclick", { notification: { close() {} } });
+      return opened;
+    };
+    const noWindows = opened;
+    const withGame = await clickWithGameOpen();
+    const gameWindow = (await self.clients.matchAll())[0];
+    self.clients.matchAll = async () => [
+      gameWindow,
+      {
+        url: self.location.origin + "/",
+        focus: async () => {
+          focused = "match";
+        },
+      },
+    ];
+    opened = null;
+    await dispatch("notificationclick", { notification: { close() {} } });
+    return { notification, noWindows, withGame, focused, closed, opened };
   }, payload);
   assert.deepEqual(recorded, {
     notification: { ...payload, icon: "/icon.svg" },
-    opened: "/",
+    noWindows: "/",
+    withGame: "/",
+    focused: "match",
+    opened: null,
     closed: true,
   });
   console.log("Simulated closed-tab wicket and notification click passed");

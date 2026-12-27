@@ -35,7 +35,7 @@ try {
     process.env.GAME_URL ||
       pathToFileURL("frontend/public/game/index.html").href,
   );
-  const value = (id) => p.locator("#" + id).innerText();
+  const value = (id) => p.locator("#" + id).textContent();
   assert.equal(await value("hit"), "Start over");
   assert.match(await value("cue"), /Take guard/);
   await p.evaluate(() => {

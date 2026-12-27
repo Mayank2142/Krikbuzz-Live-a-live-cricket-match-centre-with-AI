@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <title>Floodlight Six • Krikbuzz</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #061329;
+      color: #fff;
+      font: 600 15px system-ui;
+      overflow: hidden;
+    }
+    main {
+      position: relative;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(10px, 3vw, 28px);
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      pointer-events: none;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      touch-action: manipulation;
+    }
+    button {
+      font: inherit;
+      background: #163755;
+      color: white;
+      border: 1px solid #ffffff38;
+      border-radius: 14px;
+      padding: 12px;
+      cursor: pointer;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+    button:focus-visible {
+      outline: 3px solid orange;
+    }
+    header,
+    footer {
+      width: min(100%, 640px);
+      margin-inline: auto;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      justify-content: space-between;
+    }
+    strong {
+      letter-spacing: 2px;
+      font-size: 13px;
+      color: #bcff64;
+    }
+    #score {
+      font-size: clamp(24px, 5vw, 38px);
+      font-weight: 900;
+    }
+    .panel {
+      background: #071a32ee;
+      border: 1px solid #79bdd955;
+      border-radius: 20px;
+      padding: 12px 16px;
+      box-shadow: 0 8px 32px #03132944;
+    }
+    small {
+      color: #bdd2e6;
+      font-weight: 500;
+    }
+    #dots {
+      display: flex;
+      gap: 4px;
+    }
+    i {
+      font-style: normal;
+      border-radius: 50%;
+      background: #ffffff20;
+      width: clamp(19px, 4vw, 28px);
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+    }
+    #cue {
+      margin: 10px auto;
+      width: fit-content;
+      max-width: 100%;
+      background: #04142dd9;
+      border-radius: 12px;
+      padding: 7px 14px;
+      text-align: center;
+      font-size: 14px;
+    }
+    #hit {
+      background: #bef766;
+      color: #092e33;
+      flex: 1;
+      font-weight: 900;
+      border: 0;
+      min-height: 48px;
+    }
+    #hit:active {
+      transform: scale(0.97);
+    }
+    #meter {
+      height: 10px;
+      background: linear-gradient(
+        90deg,
+        #415679 60%,
+        #ffba59 70%,
+        #2bbaac 76%,
+        #caff65 80% 86%,
+        #2bbaac 90%,
+        #ffba59 96%
+      );
+      position: relative;
+      border-radius: 6px;
+      margin: 9px 0 15px;
+    }
+    #needle {
+      position: absolute;
+      width: 4px;
+      height: 20px;
+      top: -5px;
+      background: white;
+      box-shadow: 0 0 4px #000;
+      border-radius: 4px;
+    }
+    #result {
+      color: #caff65;
+    }
+    footer small {
+      display: block;
+      text-align: center;
+      margin-top: 6px;
+    }
+    @media (max-height: 540px) {
+      main {
+        padding: 5px;
+      }
+      header,
+      footer {
+        max-width: 310px;
+        margin: 0;
+      }
+      .panel {
+        padding: 5px 9px;
+      }
+      footer {
+        align-self: flex-end;
+      }
+      footer small {
+        display: none;
+      }
+      button {
+        padding: 7px;
+      }
+      #cue {
+        margin: 4px auto;
+        font-size: 12px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div class="panel">
+        <div class="row">
+          <strong>KRIKBUZZ / SIX</strong><span id="over"></span
+          ><button id="sound" aria-pressed="true">Sound on</button>
+        </div>
+        <div class="row">
+          <span id="score"></span>
+          <div id="dots"></div>
+          <small id="left"></small>
+        </div>
+      </div>
+      <div id="cue" role="status">Loading stadium…</div>
+    </header>
+    <footer class="panel">
+      <div class="row">
+        <span id="result">Night session</span
+        ><small id="speed">6-ball challenge</small>
+      </div>
+      <div id="meter"><div id="needle"></div></div>
+      <div class="row">
+        <button id="hit">Start over</button
+        ><button id="restart">Restart</button>
+      </div>
+      <small>Space or tap to swing when the marker reaches lime</small>
+    </footer>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    try {
+      play();
+    } catch (e) {
+      $("cue").textContent =
+        "Enable WebGL and connect to the internet, then reload.";
+      console.error(e);
+    }
+    function play() {
+      const T = THREE,
+        scene = new T.Scene(),
+        cam = new T.PerspectiveCamera(48, 1, 0.08, 210),
+        renderer = new T.WebGLRenderer({ antialias: true });
+      document.body.prepend(renderer.domElement);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+      scene.background = new T.Color(0x071331);
+      scene.fog = new T.FogExp2(0x142957, 0.006);
+      scene.add(new T.HemisphereLight(0xedffff, 0xa4abca, 1.75));
+      const light = new T.DirectionalLight(0xfff3d6, 2);
+      light.position.set(-6, 12, 4);
+      scene.add(light);
+      const pi = Math.PI,
+        rand = () => Math.random(),
+        white = 0xfafcff,
+        lime = 0xcaef69,
+        red = 0xe33a55,
+        blue = 0x1172df;
+      const cube = new T.BoxGeometry(),
+        sphere = new T.SphereGeometry(1, 18, 12),
+        materials = new Map();
+      function mesh(parent, g, c, x, y, z, w, h, d) {
+        if (!materials.has(c))
+          materials.set(
+            c,
+            new T.MeshStandardMaterial({ color: c, roughness: 0.72 }),
+          );
+        const m = new T.Mesh(g, materials.get(c));
+        m.position.set(x, y, z);
+        m.scale.set(w, h, d);
+        parent.add(m);
+        return m;
+      }
+      const box = (...a) => mesh(a[0], cube, ...a.slice(1)),
+        orb = (p, c, x, y, z, r) => mesh(p, sphere, c, x, y, z, r, r, r);
+      function group(parent, x, y, z) {
+        const p = new T.Group();
+        parent.add(p);
+        p.position.set(x, y, z);
+        return p;
+      }
+      function ring(r, y, w, c) {
+        let m = mesh(
+          scene,
+          new T.RingGeometry(r, r + w, 128),
+          c,
+          0,
+          y,
+          -10,
+          1,
+          1,
+          1,
+        );
+        m.rotation.x = -pi / 2;
+        return m;
+      }
+      for (let i = 0; i < 13; i++)
+        ring(i * 5, 0, 5.01, i % 2 ? 0x248358 : 0x278e59);
+      ring(58, 0.04, 0.34, white);
+      box(scene, 0xc89960, 0, 0.025, -10, 3.25, 0.05, 23);
+      for (let i = 0; i < 55; i++)
+        box(
+          scene,
+          0xb88955,
+          rand() * 3 - 1.5,
+          0.052,
+          rand() * 21 - 20,
+          0.025,
+          0.003,
+          rand() * 0.65,
+        );
+      for (let z of [0, -20]) {
+        box(scene, white, 0, 0.06, z, 3, 0.01, 0.05);
+        for (let x of [-1.2, 1.2])
+          box(scene, white, x, 0.06, z, 0.04, 0.01, 1.9);
+      }
+      const stumps = group(scene, 0, 0.06, 0.85);
+      for (const p of [stumps, group(scene, 0, 0.06, -20.8)]) {
+        for (let x of [-0.118, 0, 0.118])
+          box(p, 0xf8cf76, x, 0.37, 0, 0.04, 0.74, 0.04);
+        box(p, white, 0, 0.76, 0, 0.3, 0.04, 0.04);
+      }
+      const crowd = new T.InstancedMesh(cube, new T.MeshBasicMaterial(), 4200),
+        dummy = new T.Object3D();
+      scene.add(crowd);
+      for (let i = 0; i < 4200; i++) {
+        let a = ((i % 350) * pi) / 175,
+          row = Math.floor(i / 350),
+          r = 65 + row * 1.24;
+        dummy.position.set(
+          r * Math.sin(a),
+          2.5 + row * 0.74 + rand() * 0.5,
+          r * Math.cos(a) - 10,
+        );
+        dummy.rotation.y = a;
+        dummy.scale.set(0.76, 0.84, 0.65);
+        dummy.updateMatrix();
+        crowd.setMatrixAt(i, dummy.matrix);
+        crowd.setColorAt(
+          i,
+          new T.Color(
+            [0x5b84ae, 0xefba5e, 0xffffff, 0x294475, 0x00aa99][
+              Math.floor(rand() * 5)
+            ],
+          ),
+        );
+      }
+      for (let i = 0; i < 40; i++) {
+        const p = group(scene, 0, 0, -10);
+        p.rotation.y = (i * pi) / 20;
+        box(p, 0x18294b, 0, 5, 73, 12, 10, 1);
+        box(p, i % 2 ? 0x005c70 : 0x704bc4, 0, 1, 63, 10, 2, 1);
+        box(p, 0x334b77, 0, 12, 77, 13, 0.65, 9);
+        box(p, lime, 0, 12, 72.4, 12, 0.22, 0.2);
+        if (i % 5 === 2) {
+          box(p, 0x8698ac, 0, 10, 73, 1, 19, 1);
+          box(p, 0x243352, 0, 20, 72, 13, 6, 1);
+          for (let j = 0; j < 24; j++)
+            orb(
+              p,
+              white,
+              (j % 8) * 1.48 - 5.2,
+              18 + Math.floor(j / 8) * 2,
+              71,
+              0.62,
+            );
+        }
+      }
+
+      function player(x, z, c) {
+        const p = group(scene, x, 0.06, z);
+        orb(p, 0x15553e, 0, 0, 0, 0.42).scale.y = 0.012;
+        for (let s of [-1, 1]) {
+          let leg = box(p, c, s * 0.155, 0.48, 0, 0.2, 0.84, 0.24);
+          leg.rotation.z = s * 0.09;
+          box(p, white, s * 0.18, 0.1, -0.04, 0.24, 0.14, 0.4);
+          if (c === blue)
+            box(p, white, s * 0.17, 0.38, -0.14, 0.21, 0.48, 0.12);
+        }
+        box(p, c, 0, 1.12, 0, 0.54, 0.66, 0.34);
+        box(p, lime, 0, 1.34, 0, 0.55, 0.06, 0.36);
+        orb(p, 0xa76647, 0, 1.62, 0, 0.195);
+        orb(p, c, 0, 1.71, 0, 0.22).scale.y = 0.17;
+        box(p, c, 0, 1.72, -0.185, 0.4, 0.04, 0.28);
+        p.arms = [-1, 1].map((s) => {
+          let arm = group(p, s * 0.31, 1.38, 0);
+          box(arm, c, 0, -0.15, 0, 0.16, 0.33, 0.19);
+          box(arm, 0xb97451, 0, -0.47, 0, 0.13, 0.35, 0.15);
+          orb(arm, white, 0, -0.65, 0, 0.09);
+          return arm;
+        });
+        return p;
+      }
+      const batter = player(-0.54, 0.14, blue),
+        bowler = player(0.64, -21, red);
+      bowler.rotation.y = pi;
+      const bat = group(batter, 0.45, 1, -0.27);
+      box(bat, 0x164661, 0, -0.15, 0, 0.065, 0.4, 0.065);
+      box(bat, 0xffda93, 0, -0.69, 0, 0.19, 0.72, 0.1);
+      box(bat, blue, 0, -0.51, 0, 0.2, 0.16, 0.11);
+      batter.arms[0].rotation.set(0.48, 0, 0.99);
+      batter.arms[1].rotation.set(0.52, 0, 0.32);
+      const fielders = [
+        [-3.6, -11],
+        [6, -14],
+        [0, -32],
+        [-15, -25],
+        [17, -23],
+        [-27, -42],
+        [31, -37],
+        [-42, -8],
+        [45, -12],
+      ].map(([x, z]) => {
+        let p = player(x, z, red);
+        p.home = p.position.clone();
+        p.rotation.y = Math.atan2(-x, z) + pi;
+        return p;
+      });
+      const ball = orb(scene, white, 0, 1, -19, 0.106),
+        shadow = orb(scene, 0x453b33, 0, 0.067, 0, 0.12);
+      shadow.scale.y = 0.008;
+      const target = ring(0.19, 0.07, 0.075, lime);
+      let ctx,
+        enabled = true;
+      function unlock() {
+        if (enabled && window.AudioContext) {
+          ctx ??= new AudioContext();
+          if (ctx.state === "suspended") ctx.resume();
+        }
+      }
+      function cheer(big) {
+        if (!enabled || !ctx) return;
+        const dur = big ? 2 : 0.38,
+          n = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate),
+          data = n.getChannelData(0);
+        for (let i = 1; i < data.length; i++)
+          data[i] = 0.78 * data[i - 1] + (rand() - 0.5) * 0.35;
+        let source = ctx.createBufferSource(),
+          gain = ctx.createGain(),
+          now = ctx.currentTime;
+        source.buffer = n;
+        source.connect(gain).connect(ctx.destination);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(big ? 0.85 : 0.38, now + 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        source.start();
+      }
+      $("sound").onclick = () => {
+        enabled = !enabled;
+        unlock();
+        if (!enabled) ctx?.suspend();
+        $("sound").textContent = enabled ? "Sound on" : "Muted";
+        $("sound").setAttribute("aria-pressed", enabled);
+      };
+      let total, wickets, results, over, state, time, delivery, swing, shot;
+      const clamp = (x) => Math.min(1, Math.max(0, x));
+      function hud() {
+        $("score").textContent = total + " / " + wickets;
+        $("left").textContent = 6 - results.length + " left";
+        $("over").textContent = "Over " + over;
+        $("dots").replaceChildren(
+          ...Array.from({ length: 6 }, (_, i) => {
+            let e = document.createElement("i");
+            e.textContent = results[i] ?? "·";
+            if (i < results.length)
+              e.style.background = results[i] === "W" ? "#c63050" : "#08715e";
+            return e;
+          }),
+        );
+      }
+      function phase(name, label, caption) {
+        state = name;
+        time = 0;
+        $("cue").textContent = label;
+        $("hit").textContent = caption;
+      }
+      function ready() {
+        stumps.rotation.x = 0;
+        ball.visible = shadow.visible = target.visible = false;
+        bowler.position.z = -23;
+        batter.position.set(-0.54, 0.06, 0.14);
+        for (let p of fielders) {
+          p.position.copy(p.home);
+          p.rotation.set(0, Math.atan2(-p.home.x, p.home.z) + pi, 0);
+        }
+        bat.rotation.set(-0.35, 0, 0.6);
+        swing = null;
+        shot = null;
+        $("needle").style.left = "0%";
+        hud();
+      }
+      function reset() {
+        total = wickets = 0;
+        over = 1;
+        results = [];
+        ready();
+        phase("idle", "Take guard • Six balls under lights", "Start over");
+        $("result").textContent = "Night session";
+        $("speed").textContent = "6-ball challenge";
+      }
+      function bowl() {
+        ready();
+        const speed = 102 + Math.floor(rand() * 45),
+          line = (rand() - 0.5) * 0.86,
+          bounce = 0.57 + rand() * 0.31;
+        delivery = {
+          speed,
+          line,
+          bounce,
+          height: 0.31 + (1 - bounce) * 1.28 + rand() * 0.16,
+          duration: 133 / speed,
+        };
+        target.position.set(
+          0.64 + (line - 0.64) * bounce,
+          0.07,
+          -19 + 18.65 * bounce,
+        );
+        target.visible = true;
+        $("speed").textContent = speed + " km/h";
+        $("result").textContent = "Ball " + (results.length + 1);
+        phase("run", "Watch the bowler", "Get ready");
+      }
+      function input() {
+        unlock();
+        if (state === "idle") bowl();
+        else if (state === "end") {
+          if (wickets >= 10) return reset();
+          over++;
+          results = [];
+          bowl();
+        } else if (state === "flight" && swing === null) {
+          swing = time;
+          $("cue").textContent = "Swing committed";
+        }
+      }
+      $("hit").onclick = input;
+      renderer.domElement.onclick = input;
+      $("restart").onclick = reset;
+      window.addEventListener("keydown", (e) => {
+        if (
+          e.code === "Space" &&
+          !["restart", "sound"].includes(document.activeElement.id)
+        ) {
+          e.preventDefault();
+          if (!e.repeat) input();
+        }
+      });
+      for (let id of ["restart", "sound"])
+        $(id).addEventListener("click", () => $(id).blur());
+      function settle() {
+        let error = swing === null ? Infinity : swing - delivery.duration,
+          delta = Math.abs(error);
+        const runs =
+          delta <= 0.045
+            ? 6
+            : delta <= 0.105
+              ? 4
+              : delta <= 0.18
+                ? delta < 0.14
+                  ? 2
+                  : 1
+                : 0;
+        const out =
+          !runs && Math.abs(delivery.line) < 0.18 && delivery.height < 0.86;
+        const quality =
+          runs === 6
+            ? "Perfect"
+            : runs === 4
+              ? "Good"
+              : runs
+                ? "Mistimed"
+                : "Missed";
+        let angle = runs ? error * 6 + delivery.line * 0.55 : 0;
+        shot = {
+          runs,
+          out,
+          angle,
+          range: runs === 6 ? 74 : runs === 4 ? 69 : runs * 9,
+          quality,
+        };
+        results.push(out ? "W" : runs);
+        total += runs;
+        if (out) wickets++;
+        hud();
+        $("result").textContent =
+          quality +
+          " · " +
+          (out
+            ? "Bowled"
+            : runs === 6
+              ? "SIX"
+              : runs === 4
+                ? "FOUR"
+                : runs + " run" + (runs === 1 ? "" : "s"));
+        phase(
+          "shot",
+          out
+            ? "Wicket!"
+            : runs
+              ? error < -0.045
+                ? "Early • Leg side"
+                : error > 0.045
+                  ? "Late • Off side"
+                  : "Straight down the ground"
+              : "Dot ball",
+          "In play",
+        );
+        if (runs || out) cheer(runs >= 4 || out);
+      }
+      function finish() {
+        if (results.length === 6 || wickets >= 10) {
+          phase(
+            "end",
+            (wickets >= 10 ? "All out" : "Over complete") +
+              " • " +
+              results.reduce((a, b) => a + (+b || 0), 0) +
+              " runs this over",
+            wickets >= 10 ? "New innings" : "Next over",
+          );
+        } else bowl();
+      }
+      function resize() {
+        renderer.setSize(innerWidth, innerHeight);
+        cam.aspect = innerWidth / innerHeight;
+        cam.fov = cam.aspect < 0.7 ? 57 : cam.aspect > 2 ? 56 : 46;
+        cam.updateProjectionMatrix();
+      }
+      window.addEventListener("resize", resize);
+      resize();
+      reset();
+      let last = performance.now();
+      function frame(now) {
+        let dt = Math.min(0.06, (now - last) / 1000);
+        last = now;
+        if (!document.hidden) time += dt;
+        const replay = state === "replay",
+          playing = replay || state === "shot";
+        cam.position.set(cam.aspect < 0.7 ? 1.18 : 2, 2.55, 6.35);
+        cam.lookAt(0, 1.05, -4);
+        crowd.position.y =
+          playing && shot.runs >= 4 ? 0.48 * Math.abs(Math.sin(time * 10)) : 0;
+        if (state === "run") {
+          const t = clamp(time / 1.25);
+          bowler.position.z = -23 + 4 * t;
+          bowler.position.y = 0.06 + Math.abs(Math.sin(t * 13)) * 0.14;
+          bowler.arms[0].rotation.x = t * pi;
+          bowler.arms[1].rotation.x = Math.sin(t * 13);
+          if (t >= 1) phase("flight", "Time your shot", "Swing");
+        } else if (state === "flight") {
+          const d = delivery,
+            t = clamp(time / d.duration),
+            b = d.bounce,
+            f = (t - b) / (1 - b);
+          ball.visible = shadow.visible = true;
+          ball.position.set(
+            0.64 + (d.line - 0.64) * t,
+            0.16 +
+              (t < b
+                ? 2.08 * (1 - (t / b) ** 1.3)
+                : d.height * f * (1.38 - 0.38 * f)),
+            -19 + 18.65 * t,
+          );
+          target.visible = t < b;
+          bowler.arms[0].rotation.x = pi + clamp(t * 2) * 2.8;
+          if (swing === null)
+            $("needle").style.left = 100 * clamp(t / 1.2) + "%";
+          if (swing !== null) {
+            bat.rotation.x = -0.35 + clamp((time - swing + 0.05) * 7) * 1.7;
+            bat.rotation.z = 0.35;
+          }
+          if (t >= 1 && (swing !== null || time > d.duration + 0.18)) {
+            target.visible = false;
+            settle();
+          }
+        } else if (playing) {
+          const t = clamp(time / (replay ? 2.9 : 1.48)),
+            { range, angle, runs, out } = shot;
+          if (swing !== null)
+            bat.rotation.set(
+              1.32 + clamp(t * 5) * 1.55,
+              0,
+              0.28 - clamp(t * 4) * 0.83,
+            );
+          if (runs) {
+            if (runs < 4) {
+              const stride = t * runs;
+              batter.position.z = 0.14 - 19 * (1 - Math.abs(1 - stride));
+              batter.position.y =
+                0.06 + 0.1 * Math.abs(Math.sin(stride * pi * 10));
+            }
+            let r = range * t,
+              h =
+                runs === 6
+                  ? 4 * t * (1 - t) * 13
+                  : runs === 4
+                    ? Math.abs(Math.sin(t * pi * 4)) * (1 - t) * 1.1
+                    : Math.sin(pi * t) * 0.8;
+            ball.position.set(
+              delivery.line + Math.sin(angle) * r,
+              0.17 + delivery.height * Math.max(0, 1 - t * 6) + h,
+              -0.35 - Math.cos(angle) * r,
+            );
+            for (let p of fielders) {
+              let dist = p.home.distanceTo(ball.position);
+              p.position.lerpVectors(
+                p.home,
+                ball.position,
+                Math.min(0.78, (t * 12) / Math.max(1, dist)),
+              );
+              p.position.y = 0.06 + 0.085 * Math.abs(Math.sin(t * 28));
+              p.lookAt(ball.position.x, p.position.y, ball.position.z);
+              p.rotateY(pi);
+            }
+            if (replay) {
+              cam.position.copy(ball.position).add(new T.Vector3(-4, 3, 6));
+              cam.lookAt(ball.position);
+            } else {
+              cam.position.y += t * 5;
+              cam.lookAt(ball.position.x, ball.position.y, ball.position.z - 1);
+            }
+          } else {
+            ball.position.set(
+              delivery.line,
+              0.18 + delivery.height * (1 - t),
+              -0.35 + Math.min(t * 20, out ? 1.25 : 7),
+            );
+            if (out)
+              stumps.rotation.x = Math.min(1.48, Math.max(0, t - 0.06) * 9);
+          }
+          if (t === 1) {
+            if (!replay && runs >= 4)
+              phase(
+                "replay",
+                "Slow motion • " + (runs === 6 ? "Six" : "Four"),
+                "Replay",
+              );
+            else finish();
+          }
+        }
+        shadow.position.set(ball.position.x, 0.07, ball.position.z);
+        renderer.render(scene, cam);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+  </script>
+</html>

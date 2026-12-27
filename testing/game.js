@@ -1,0 +1,79 @@
+import { chromium } from "playwright-core";
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--enable-unsafe-swiftshader"],
+});
+try {
+  const p = await browser.newPage({
+    viewport: { width: 360, height: 740 },
+    hasTouch: true,
+  });
+  p.on("pageerror", (e) => console.error(e.message));
+  p.on("requestfailed", (r) => console.error(r.failure()));
+  await p.addInitScript(() => {
+    window.requestAnimationFrame = (fn) => {
+      window.tick = fn;
+    };
+  });
+  await p.goto(
+    process.env.GAME_URL ||
+      pathToFileURL("frontend/public/game/index.html").href,
+  );
+  const value = (id) => p.locator("#" + id).innerText();
+  assert.equal(await value("hit"), "Start over");
+  assert.match(await value("cue"), /Take guard/);
+  await p.evaluate(() => {
+    Math.random = () => 0.5;
+    window.now = performance.now();
+  });
+  const advance = (ms) =>
+    p.evaluate((duration) => {
+      while (duration > 0) {
+        const step = Math.min(50, duration);
+        window.tick((window.now += step));
+        duration -= step;
+      }
+    }, ms);
+  const untilChange = (label) =>
+    p.evaluate((label) => {
+      for (
+        let i = 0;
+        i < 70 && document.querySelector("#hit").textContent === label;
+        i++
+      )
+        window.tick((window.now += 50));
+    }, label);
+  await p.locator("#sound").click();
+  await p.locator("#hit").tap();
+  for (let i = 0; i < 6; i++) {
+    await untilChange("Get ready");
+    assert.equal(await value("hit"), "Swing");
+    if (i === 0 && process.env.GAME_CAPTURE)
+      await p.screenshot({ path: process.env.GAME_CAPTURE });
+    if (i < 5) {
+      await advance([1075, 995, 945, 910, 600][i]);
+      if (i === 0) await p.keyboard.press("Space");
+      else if (i === 1) await p.mouse.click(150, 350);
+      else await p.locator("#hit").tap();
+    }
+    await untilChange("Swing");
+    await untilChange("In play");
+    if (i < 2) {
+      assert.equal(await value("hit"), "Replay");
+      await p.keyboard.press("Space");
+      await untilChange("Replay");
+    }
+    console.log(i + 1, await value("result"), await value("score"));
+    assert.equal(await value("left"), 5 - i + " left");
+  }
+  assert.equal(await value("score"), "13 / 2");
+  await p.setViewportSize({ width: 1280, height: 720 });
+  await p.locator("#hit").click();
+  assert.equal(await value("over"), "Over 2");
+  await p.locator("#restart").click();
+  assert.equal(await value("score"), "0 / 0");
+} finally {
+  await browser.close();
+}

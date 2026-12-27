@@ -611,6 +611,9 @@
       const light = new T.DirectionalLight(0xfff3d6, 2);
       light.position.set(-6, 12, 4);
       scene.add(light);
+      const rim = new T.DirectionalLight(0xb3dfff, 1.35);
+      rim.position.set(3, 4, -6);
+      scene.add(rim);
       const pi = Math.PI,
         rand = () => Math.random(),
         white = 0xfafcff,
@@ -840,47 +843,190 @@
         turf(materials.get(c), "#e2efdf", [32, 32]);
       turf(materials.get(0xc89960), "#f6efda", [1, 6]);
       const capsule = new T.CapsuleGeometry(0.5, 1.8, 4, 10);
+      // Reuse stitched shirt geometry, headgear and joint shapes across the field.
+      const torsoShape = new T.LatheGeometry(
+        [
+          [0.174, -0.3],
+          [0.204, -0.26],
+          [0.184, -0.16],
+          [0.202, 0.04],
+          [0.235, 0.19],
+          [0.205, 0.247],
+          [0.1, 0.3],
+        ].map(([r, y]) => new T.Vector2(r, y)),
+        22,
+      );
+      const helmetShape = new T.SphereGeometry(
+        0.214,
+        24,
+        12,
+        0,
+        2 * Math.PI,
+        0,
+        1.78,
+      );
+      const leather = new T.MeshStandardMaterial({
+        color: 0x081c46,
+        roughness: 0.32,
+        metalness: 0.23,
+      });
+      const bar = new T.TorusGeometry(0.195, 0.008, 5, 18, Math.PI);
+      const skinTones = [0xb96b47, 0x905231, 0x794329, 0xbd7857];
+      let squadNumber = 0;
+      function kit(p, color, skin) {
+        const batting = color === blue;
+        const trim = batting ? 0xffbf49 : 0xfff4e2;
+        const top = mesh(p, torsoShape, color, 0, 1.1, 0, 1.29, 1, 0.89);
+        top.rotation.x = -0.06;
+        orb(p, skin, 0, 1.44, 0, 0.105).scale.y = 0.14;
+        mesh(p, torsoShape, trim, 0, 1.39, 0, 0.55, 0.105, 0.58);
+        orb(p, skin, 0, 1.592, 0, 0.177).scale.set(0.164, 0.2, 0.176);
+        orb(p, skin, 0, 1.57, -0.172, 0.032).scale.z = 0.05;
+        const cap = mesh(
+          p,
+          helmetShape,
+          batting ? 0x071d46 : color,
+          0,
+          1.665,
+          0,
+          1,
+          0.87,
+          1,
+        );
+        if (batting) cap.material = leather;
+        orb(p, batting ? 0x092452 : color, 0, 1.693, -0.178, 0.16).scale.set(
+          0.183,
+          0.017,
+          0.144,
+        );
+        for (let s of [-1, 1]) {
+          orb(p, 0x241716, s * 0.068, 1.605, -0.165, 0.016);
+          box(
+            p,
+            0x321b18,
+            s * 0.066,
+            1.64,
+            -0.163,
+            0.068,
+            0.012,
+            0.012,
+          ).rotation.z = s * 0.12;
+          orb(p, skin, s * 0.166, 1.589, 0, 0.036);
+          for (let i = 0; i < 3; i++)
+            box(p, trim, s * 0.22, 1.19 + i * 0.059, 0.107, 0.042, 0.023, 0.01);
+          if (batting) {
+            orb(p, 0x081e4e, s * 0.175, 1.597, -0.027, 0.074).scale.set(
+              0.041,
+              0.109,
+              0.075,
+            );
+            const hip = p.legs[s === 1 ? 1 : 0];
+            for (let j = 0; j < 4; j++)
+              box(
+                hip,
+                0xd1dfed,
+                s * 0.026 + (j - 1.5) * 0.041,
+                -0.52,
+                -0.204,
+                0.018,
+                0.34,
+                0.012,
+              );
+            for (let h of [-0.39, -0.61])
+              box(hip, 0x93a7be, s * 0.025, h, 0.116, 0.216, 0.034, 0.024);
+          }
+        }
+        if (batting) {
+          for (let i = 0; i < 4; i++)
+            mesh(
+              p,
+              bar,
+              0xadb8cb,
+              0,
+              1.485 + i * 0.049,
+              -0.059,
+              1,
+              1,
+              1,
+            ).rotation.x = -Math.PI / 2;
+          for (let j of [-1, 1])
+            box(p, 0x9ba9c5, 0.14 * j, 1.56, -0.193, 0.012, 0.17, 0.01);
+          box(p, 0xffbb34, 0, 1.744, 0.193, 0.063, 0.044, 0.012);
+        }
+      }
+      function poseGrip(arm, index) {
+        const elbow = arm.elbow;
+        grip
+          .set(0, -0.23 + index * 0.14, 0)
+          .applyQuaternion(bat.quaternion)
+          .add(bat.position)
+          .sub(arm.position);
+        // Solve the elbow in the shoulder-to-grip plane, retaining hand contact when reaching.
+        const length = grip.length(),
+          half = length / 2;
+        const bend = Math.sqrt(Math.max(0, 0.34 ** 2 - half ** 2));
+        const joint = arm.joint.copy(grip).multiplyScalar(0.5);
+        arm.pole.set(index ? 1 : -1, -0.65, 0.25);
+        arm.pole.addScaledVector(
+          grip,
+          -arm.pole.dot(grip) / Math.max(0.001, length ** 2),
+        );
+        joint.addScaledVector(arm.pole.normalize(), bend);
+        arm.scale.y = joint.length() / 0.32;
+        arm.quaternion.setFromUnitVectors(down, joint.normalize());
+        grip.applyQuaternion(arm.inverse.copy(arm.quaternion).invert());
+        grip.y += 0.32 * arm.scale.y;
+        grip.y /= arm.scale.y;
+        elbow.scale.y = grip.length() / 0.33;
+        elbow.quaternion.setFromUnitVectors(down, grip.normalize());
+      }
       function player(x, z, c) {
+        const skin = skinTones[squadNumber++ % skinTones.length];
         const p = group(scene, x, 0.06, z);
         orb(p, 0x15553e, 0, 0, 0, 0.42).scale.y = 0.012;
         p.legs = [];
         for (let s of [-1, 1]) {
           const hip = group(p, s * 0.145, 0.89, 0);
           p.legs.push(hip);
-          orb(p, 0x342118, s * 0.072, 1.63, -0.173, 0.024);
-          orb(p, 0xb97451, s * 0.19, 1.6, 0, 0.038);
-          box(p, white, s * 0.145, 1.16, 0.175, 0.055, 0.2, 0.012);
-          if (c === blue)
-            for (let j = 0; j < 3; j++)
-              box(p, 0x293860, 0, 1.5 + j * 0.055, -0.2, 0.36, 0.012, 0.018);
-
-          let leg = mesh(
-            hip,
-            capsule,
-            c,
-            s * 0.01,
-            -0.41,
-            0,
-            0.235,
-            0.32,
-            0.26,
+          const knee = group(hip, 0, -0.43, 0);
+          hip.knee = knee;
+          mesh(hip, capsule, c, 0, -0.212, 0, 0.232, 0.186, 0.25);
+          mesh(knee, capsule, c, 0, -0.19, 0, 0.174, 0.175, 0.2);
+          orb(knee, white, 0.025 * s, -0.797 + 0.43, -0.06, 0.122).scale.set(
+            0.112,
+            0.083,
+            0.203,
           );
-          leg.rotation.z = s * 0.09;
-          box(hip, white, s * 0.035, -0.79, -0.04, 0.24, 0.14, 0.4);
-          if (c === blue)
-            box(hip, white, s * 0.025, -0.51, -0.14, 0.21, 0.48, 0.12);
+          box(knee, 0x18376a, 0.025 * s, -0.411, -0.06, 0.212, 0.029, 0.34);
+          if (c === blue) {
+            box(knee, white, s * 0.025, -0.1, -0.14, 0.21, 0.42, 0.115);
+            orb(knee, white, s * 0.025, 0.08, -0.14, 0.108);
+          }
         }
-        mesh(p, capsule, c, 0, 1.12, 0, 0.58, 0.29, 0.385);
-        box(p, lime, 0, 1.34, 0, 0.55, 0.06, 0.36);
-        orb(p, 0xa76647, 0, 1.62, 0, 0.195);
-        orb(p, c === blue ? 0x092258 : c, 0, 1.71, 0, 0.22).scale.y = 0.17;
-        box(p, c, 0, 1.72, -0.185, 0.4, 0.04, 0.28);
+        kit(p, c, skin);
         p.arms = [-1, 1].map((s) => {
           let arm = group(p, s * 0.31, 1.38, 0);
           mesh(arm, capsule, c, 0, -0.12, 0, 0.195, 0.158, 0.195);
-          mesh(arm, capsule, 0xb97451, 0, -0.45, 0, 0.14, 0.16, 0.14);
-          orb(arm, white, 0, -0.65, 0, 0.104);
-          box(arm, lime, 0, -0.56, 0, 0.165, 0.06, 0.16);
+          const elbow = group(arm, 0, -0.32, 0);
+          arm.elbow = elbow;
+          arm.joint = new T.Vector3();
+          arm.pole = new T.Vector3();
+          arm.inverse = new T.Quaternion();
+          mesh(elbow, capsule, skin, 0, -0.146, 0, 0.156, 0.142, 0.156);
+          orb(elbow, white, 0, -0.33, 0, 0.094);
+          box(elbow, lime, 0, -0.24, 0, 0.16, 0.048, 0.16);
+          if (c === blue)
+            for (let i = 0; i < 3; i++)
+              box(
+                elbow,
+                white,
+                i * 0.048 - 0.048,
+                -0.36,
+                0.078,
+                0.038,
+                0.109,
+                0.042,
+              );
           return arm;
         });
         return p;
@@ -902,7 +1048,8 @@
           }),
         }),
       );
-      jersey.position.set(0, 1.13, 0.186);
+      jersey.position.set(0, 1.13, 0.202);
+      jersey.rotation.x = -0.06;
       batter.add(jersey);
 
       const bat = group(batter, 0.45, 1, -0.27);
@@ -1107,10 +1254,13 @@
       }
 
       function gait(p, phase, power = 1) {
-        p.legs.forEach(
-          (leg, i) =>
-            (leg.rotation.x = Math.sin(phase + i * pi) * 0.68 * power),
-        );
+        p.legs.forEach((hip, i) => {
+          const step = phase + i * pi;
+          hip.rotation.x = Math.sin(step) * 0.67 * power + 0.1;
+          hip.knee.rotation.x =
+            -0.18 - Math.max(0, Math.cos(step)) * 0.77 * power;
+          if (p !== batter) p.arms[i].elbow.rotation.x = 0.28 + 0.46 * power;
+        });
         p.rotation.z = Math.sin(phase) * 0.05 * power;
       }
       function impact(hz) {
@@ -1141,7 +1291,7 @@
           p.rotation.set(0, Math.atan2(-p.home.x, p.home.z) + pi, 0);
         }
         bat.rotation.set(0.15, 0, -2.44);
-        bat.position.set(-0.37, 1, -0.18);
+        bat.position.set(-0.42, 1, 0.02);
         swing = null;
         shot = null;
         $("needle").style.left = "0%";
@@ -1571,7 +1721,7 @@
         time += dt;
         const replay = state === "replay",
           playing = replay || state === "shot";
-        cam.position.set(0.12, 1.79, cam.aspect < 0.9 ? 6.75 : 5.35);
+        cam.position.set(0.12, 1.79, cam.aspect < 0.9 ? 6.75 : 4.95);
         cam.lookAt(0, 1.28, -4);
         crowd.position.y =
           playing && shot.runs >= 4 ? 0.48 * Math.abs(Math.sin(time * 10)) : 0;
@@ -1692,14 +1842,7 @@
         }
 
         for (let i = 0; i < 2; i++) {
-          const a = batter.arms[i];
-          grip
-            .set(0, -0.23 + i * 0.14, 0)
-            .applyQuaternion(bat.quaternion)
-            .add(bat.position)
-            .sub(a.position);
-          a.scale.y = grip.length() / 0.65;
-          a.quaternion.setFromUnitVectors(down, grip.normalize());
+          poseGrip(batter.arms[i], i);
         }
         for (let i = trail.length - 1; i >= 0; i--) {
           const d = trail[i],
@@ -1711,6 +1854,14 @@
             prior.position.distanceTo(ball.position) < 5;
           d.position.copy(prior.position);
         }
+        if (state === "flight" && !watching) {
+          const lean = clamp(time / delivery.duration);
+          batter.legs[1].rotation.x = 0.1 + 0.43 * lean;
+          batter.legs[1].knee.rotation.x = -0.18 - 0.5 * lean;
+          batter.rotation.y = -0.2 - 0.35 * lean;
+        } else if (!watching)
+          batter.rotation.y =
+            state === "shot" ? -0.55 * (1 - clamp(time * 1.8)) : 0;
         renderer.render(scene, cam);
         dirty = false;
         requestAnimationFrame(frame);

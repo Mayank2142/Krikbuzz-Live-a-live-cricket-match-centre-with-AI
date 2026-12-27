@@ -119,6 +119,11 @@ try {
       (process.env.GAME_URL ||
         pathToFileURL("frontend/public/game/index.html").href) + "?watch",
     );
+    await p.waitForFunction(
+      () =>
+        document.querySelector("#cue").textContent ===
+        "Waiting for a recorded ball",
+    );
     const kinds = [
       0,
       1,
@@ -151,7 +156,11 @@ try {
         ),
       kinds,
     );
-    await p.waitForTimeout(100);
+    await p.waitForFunction(
+      () =>
+        document.querySelector("#cue").textContent ===
+        "Waiting for a recorded ball",
+    );
     await p.evaluate(() => (window.now = performance.now()));
     await advance(16000);
     assert.equal(await value("left"), "#15");

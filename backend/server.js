@@ -1,3 +1,4 @@
+import { battingGame } from "./batting.js";
 import { publicBall } from "../shared/delivery.js";
 import { compact, situation } from "../shared/stats.js";
 import { sequence } from "./sequence.js";
@@ -369,6 +370,7 @@ api.post("/simulate", auth, async (req, res) => {
 app.use("/api", (req, res) =>
   res.status(404).json({ error: "Unknown match or route" }),
 );
+app.get(["/game", "/game/index.html"], battingGame);
 app.use(express.static("dist"));
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);

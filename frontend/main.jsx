@@ -751,6 +751,18 @@ function App() {
                     </>
                   )}
                 </motion.section>
+                <a
+                  className="gameLink"
+                  href="/game/index.html"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <span>
+                    <strong>Floodlight Six</strong>
+                    <small>Bat for one over in 3D · Opens in a new tab</small>
+                  </span>
+                  <b>Play now</b>
+                </a>
               </div>
               <aside>
                 <section className="predict">

@@ -1133,3 +1133,32 @@ dialog .field button:is(:hover, :focus, :active, [aria-pressed]) {
   color: inherit;
   line-height: 1.55;
 }
+.gameLink {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px;
+  border-radius: 18px;
+  background: linear-gradient(115deg, #081d38, #045b50);
+  color: white;
+  text-decoration: none;
+}
+.gameLink strong {
+  font-size: 20px;
+}
+.gameLink small {
+  display: block;
+  margin-top: 5px;
+  color: #c8ede7;
+}
+.gameLink b {
+  background: #bdf866;
+  color: #052e30;
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+.gameLink:hover b {
+  background: white;
+}

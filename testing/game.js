@@ -1,11 +1,25 @@
 import { chromium } from "playwright-core";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
+import express from "express";
+import helmet from "helmet";
+import { battingGame } from "../backend/batting.js";
+let server;
 const browser = await chromium.launch({
   channel: "chrome",
   args: ["--enable-unsafe-swiftshader"],
 });
 try {
+  if (process.argv.includes("--hosted")) {
+    const app = express();
+    app.use(helmet());
+    app.get("/game/index.html", battingGame);
+    await new Promise((resolve) => {
+      server = app.listen(0, "127.0.0.1", resolve);
+    });
+    process.env.GAME_URL =
+      "http://127.0.0.1:" + server.address().port + "/game/index.html";
+  }
   const p = await browser.newPage({
     viewport: { width: 360, height: 740 },
     hasTouch: true,
@@ -75,5 +89,6 @@ try {
   await p.locator("#restart").click();
   assert.equal(await value("score"), "0 / 0");
 } finally {
+  server?.close();
   await browser.close();
 }

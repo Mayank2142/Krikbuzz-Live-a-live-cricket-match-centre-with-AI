@@ -445,3 +445,11 @@ Enable Email/Password under Firebase Authentication, then set `FIREBASE_API_KEY`
 To test the entire reset flow without sending mail, start a disposable Firebase Authentication emulator for project demo-krikbuzz on localhost port 19099 and run `node testing/firebase-emulator.js`. The test uses isolated MongoDB and never contacts a production identity service. GET /api/auth/provider reports whether a key is configured, without returning the key.
 
 Run `node testing/account-ui.js` against a running demo to check the compact mobile layout. Speech recognition availability depends on the browser and language. Match answers are in English.
+
+## Floodlight Six
+
+Open [the standalone game](frontend/public/game/index.html) in Google Chrome, or use **Play now** below the match feed. The game opens in a new tab and keeps its score separate from the live match. WebGL and a network connection for the pinned Three.js CDN script are required. All geometry, styling and sound effects are generated locally.
+
+Start an over, then tap, click or press Space as the marker enters the lime band. Early and late swings send the ball to opposite sides. Fours and sixes replay automatically. Next over keeps your score. Restart clears it.
+
+Run `node testing/game.js` after installing dependencies and Chrome. To test the built game with its production security headers, run `npm run build` and then `node testing/game.js --hosted`.

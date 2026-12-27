@@ -1239,6 +1239,39 @@ dialog .field button:is(:hover, :focus, :active, [aria-pressed]) {
   background: white;
 }
 
+.googleSignIn {
+  display: grid;
+  gap: 10px;
+  margin-block: 14px 8px;
+}
+.googleSignIn span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  font-size: 13px;
+}
+.googleSignIn span::before,
+.googleSignIn span::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid #789d9680;
+}
+.googleSignIn button {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #80949b;
+  background: #fff;
+  color: #1f2937;
+  font-weight: 650;
+}
+.googleSignIn button:hover {
+  background: #edf2f6;
+}
+.googleSignIn button:disabled {
+  opacity: 0.65;
+}
+
 .matchNav {
   display: flex;
   flex-wrap: wrap;

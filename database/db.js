@@ -38,6 +38,13 @@ export async function init() {
     jobs.createIndex({ due: 1 }),
     sessions.createIndex({ user: 1, expires: -1 }),
     users.createIndex({ email: 1 }, { unique: true }),
+    users.createIndex(
+      { firebaseId: 1 },
+      {
+        unique: true,
+        partialFilterExpression: { firebaseId: { $type: "string" } },
+      },
+    ),
     sessions.createIndex({ expires: 1 }, { expireAfterSeconds: 0 }),
     balls.createIndex({ matchId: 1, innings: 1, seq: 1 }),
     balls.createIndex(

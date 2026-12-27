@@ -1,4 +1,4 @@
-import { firebase } from "./firebase.js";
+import { firebase, googleConfig, googleIdentity } from "./firebase.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { reserveBudget, limit } from "./limits.js";
@@ -37,12 +37,73 @@ async function registerFirebase(email, password) {
 export function mountAuth(app) {
   const random = () => randomBytes(32).toString("hex");
   const hash = promisify(scrypt);
+  async function sessionFor(res, u) {
+    const token = random();
+    await sessions.insertOne({
+      _id: digest(token),
+      user: u._id,
+      ...(u.firebaseId ? { passwordVersion: u.passwordVersion } : {}),
+      expires: new Date(Date.now() + 604800000),
+    });
+    res.set("Cache-Control", "no-store").json({
+      token,
+      user: { id: u._id, email: u.email, role: u.role, name: u.name },
+    });
+  }
+  async function updateVersion(u, identity) {
+    check(u.firebaseId === identity.firebaseId, 401, "Invalid credentials");
+    if (identity.passwordVersion === u.passwordVersion) return;
+    const updated = await users.updateOne(
+      {
+        _id: u._id,
+        firebaseId: identity.firebaseId,
+        $or: [
+          { passwordVersion: { $exists: false } },
+          { passwordVersion: { $lte: identity.passwordVersion } },
+        ],
+      },
+      { $set: { passwordVersion: identity.passwordVersion } },
+    );
+    check(updated.matchedCount, 401, "Please sign in again.");
+    u.passwordVersion = identity.passwordVersion;
+    await sessions.deleteMany({
+      user: u._id,
+      $or: [
+        { passwordVersion: { $exists: false } },
+        { passwordVersion: { $lt: u.passwordVersion } },
+      ],
+    });
+  }
   app.use("/api/auth", limit("auth", 30));
   app.get("/api/auth/provider", (_req, res) =>
     res
       .set("Cache-Control", "no-store")
-      .json({ firebase: Boolean(process.env.FIREBASE_API_KEY?.trim()) }),
+      .json({
+        firebase: Boolean(process.env.FIREBASE_API_KEY?.trim()),
+        google: googleConfig(),
+      }),
   );
+  app.post("/api/auth/google", async (req, res) => {
+    const identity = await googleIdentity(req.body?.idToken);
+    let u = await users.findOne({ firebaseId: identity.firebaseId });
+    if (!u) {
+      const fan = { ...identity, role: "fan" };
+      try {
+        await users.insertOne(fan);
+        u = fan;
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+        u = await users.findOne({ firebaseId: identity.firebaseId });
+      }
+    }
+    check(
+      u && u.email === identity.email,
+      409,
+      "This email is already associated with an account. Use your existing sign-in method.",
+    );
+    await updateVersion(u, identity);
+    await sessionFor(res, u);
+  });
   app.post("/api/auth/forgot", limit("reset", 6), async (req, res) => {
     const email = req.body?.email;
     check(
@@ -97,33 +158,7 @@ export function mountAuth(app) {
         u = await users.findOne({ email: key });
         if (u?.firebaseId) {
           const identity = await firebase("signInWithPassword", key, password);
-          check(
-            identity.firebaseId === u.firebaseId,
-            401,
-            "Invalid credentials",
-          );
-          if (identity.passwordVersion !== u.passwordVersion) {
-            const updated = await users.updateOne(
-              {
-                _id: u._id,
-                firebaseId: identity.firebaseId,
-                $or: [
-                  { passwordVersion: { $exists: false } },
-                  { passwordVersion: { $lte: identity.passwordVersion } },
-                ],
-              },
-              { $set: { passwordVersion: identity.passwordVersion } },
-            );
-            check(updated.matchedCount, 401, "Please sign in again.");
-            u.passwordVersion = identity.passwordVersion;
-            await sessions.deleteMany({
-              user: u._id,
-              $or: [
-                { passwordVersion: { $exists: false } },
-                { passwordVersion: { $lt: u.passwordVersion } },
-              ],
-            });
-          }
+          await updateVersion(u, identity);
         } else {
           const candidate = await hash(password, u?.salt || random(), 64);
           check(
@@ -133,17 +168,7 @@ export function mountAuth(app) {
           );
         }
       }
-      const token = random();
-      await sessions.insertOne({
-        _id: digest(token),
-        user: u._id,
-        ...(u.firebaseId ? { passwordVersion: u.passwordVersion } : {}),
-        expires: new Date(Date.now() + 604800000),
-      });
-      res.json({
-        token,
-        user: { id: u._id, email: key, role: u.role, name: u.name },
-      });
+      await sessionFor(res, u);
     });
   app.get("/api/auth/me", auth, (req, res) => {
     const { _id: id, email, name, role } = req.user;

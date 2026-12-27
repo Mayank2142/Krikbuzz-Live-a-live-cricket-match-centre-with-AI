@@ -62,6 +62,19 @@ function App() {
     el.showModal();
     if (!reduce)
       animate(el, { opacity: [0, 1], y: [12, 0] }, { duration: 0.18 });
+    if (googleSignIn.current || googleLoading.current) return;
+    googleLoading.current = true;
+    api("/api/auth/provider")
+      .then(async ({ google }) => {
+        if (!google) return;
+        const { prepareGoogle } = await import("./google.js");
+        googleSignIn.current = prepareGoogle(google);
+        setGoogleReady(true);
+      })
+      .catch(() => {})
+      .finally(() => {
+        googleLoading.current = false;
+      });
   }
   const [feed, F] = useState(read("feed") || []),
     [transport, S] = useState("Connecting"),
@@ -80,6 +93,7 @@ function App() {
     [refresh, refreshStats] = useState(0),
     [resetSent, setResetSent] = useState(false),
     [recover, setRecover] = useState(false),
+    [googleReady, setGoogleReady] = useState(false),
     [reveal, setReveal] = useState(false),
     [signup, A] = useState(false),
     [answer, Q] = useState(""),
@@ -89,6 +103,8 @@ function App() {
     [alertStatus, describeAlerts] = useState(""),
     [busy, D] = useState(false);
   const dialog = useRef(),
+    googleSignIn = useRef(null),
+    googleLoading = useRef(false),
     alertRef = useRef(false),
     initialSeq = useRef(feed[0]?.seq || 0);
   const recovery = useContinuity(feed[0]);
@@ -359,10 +375,21 @@ function App() {
         "/api/auth/" + (signup ? "signup" : "login"),
         data,
       );
-      cache("session", session);
-      U(session.user);
-      dialog.current.close();
+      finishSignIn(session);
       e.target.reset();
+    });
+  }
+  function finishSignIn(session) {
+    cache("session", session);
+    U(session.user);
+    dialog.current.close();
+  }
+  function googleAccount() {
+    action(async () => {
+      const session = await googleSignIn.current((idToken) =>
+        api("/api/auth/google", { idToken }),
+      );
+      if (session) finishSignIn(session);
     });
   }
   const [asked, remember] = useState([]),
@@ -1124,6 +1151,14 @@ function App() {
           </form>
         )}
         <span role="alert">{dialog.current?.open ? error : ""}</span>
+        {googleReady && !recover && (
+          <div className="googleSignIn">
+            <span>or</span>
+            <button type="button" onClick={googleAccount} disabled={busy}>
+              Continue with Google
+            </button>
+          </div>
+        )}
         {!signup && !recover && (
           <button
             className="accountLink"

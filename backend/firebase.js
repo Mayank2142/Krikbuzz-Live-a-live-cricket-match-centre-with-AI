@@ -1,4 +1,100 @@
-// Keep Firebase credentials and provider tokens off the browser session.
+export function googleConfig() {
+  const apiKey = process.env.FIREBASE_API_KEY?.trim();
+  const authDomain = process.env.FIREBASE_AUTH_DOMAIN?.trim();
+  if (apiKey && /^[a-z][a-z0-9-]+\.firebaseapp\.com$/.test(authDomain || ""))
+    return { apiKey, authDomain };
+  return null;
+}
+
+export async function googleIdentity(idToken, request = fetch) {
+  const config = googleConfig();
+  const invalid = () =>
+    Object.assign(
+      Error("Google sign-in could not be verified. Try signing in again."),
+      {
+        status: 401,
+      },
+    );
+  if (!config)
+    throw Object.assign(Error("Google sign-in is unavailable."), {
+      status: 503,
+    });
+  if (
+    typeof idToken !== "string" ||
+    idToken.length > 8000 ||
+    !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(idToken)
+  )
+    throw invalid();
+  const project = config.authDomain.split(".")[0];
+  let claims;
+  try {
+    claims = JSON.parse(
+      Buffer.from(idToken.split(".")[1], "base64url").toString(),
+    );
+  } catch {
+    throw invalid();
+  }
+  // The claims only narrow the input. Firebase validates the same signed token below.
+  if (
+    claims?.aud !== project ||
+    claims.iss !== "https://securetoken.google.com/" + project ||
+    claims.firebase?.sign_in_provider !== "google.com" ||
+    claims.email_verified !== true ||
+    !Number.isFinite(claims.auth_time) ||
+    Math.abs(Date.now() / 1000 - claims.auth_time) > 5 * 60
+  )
+    throw invalid();
+  let res, record;
+  try {
+    res = await request(
+      "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" +
+        encodeURIComponent(config.apiKey),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+        signal: AbortSignal.timeout(8000),
+        redirect: "error",
+      },
+    );
+    record = (await res.json()).users?.[0];
+  } catch {}
+  if (!res || res.status >= 429)
+    throw Object.assign(Error("Authentication service unavailable."), {
+      status: 503,
+    });
+  const email = record?.email?.toLowerCase();
+  const passwordVersion = Number(
+    record?.passwordUpdatedAt || Number(record?.validSince) * 1000,
+  );
+  if (
+    !res.ok ||
+    !record?.localId ||
+    record.localId !== claims.sub ||
+    record.disabled ||
+    !record.emailVerified ||
+    !record.providerUserInfo?.some((p) => p.providerId === "google.com") ||
+    typeof email !== "string" ||
+    email.length > 254 ||
+    !/^\S+@\S+\.\S+$/.test(email) ||
+    !Number.isFinite(passwordVersion) ||
+    passwordVersion <= 0 ||
+    Number(record.validSince) > claims.auth_time
+  )
+    throw invalid();
+  return {
+    firebaseId: record.localId,
+    email,
+    name:
+      String(record.displayName || "")
+        .replace(/[\p{Cc}\p{Cf}]/gu, "")
+        .trim()
+        .slice(0, 40) || "Cricket fan",
+    passwordVersion,
+  };
+}
+
+// Keep Firebase tokens off the browser session.
 export async function firebase(method, email, password, request = fetch) {
   const key = process.env.FIREBASE_API_KEY?.trim();
   if (!key)

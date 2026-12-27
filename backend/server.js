@@ -14,6 +14,7 @@ import helmet from "helmet";
 import { limit } from "./limits.js";
 import { createServer } from "node:http";
 import { auth, mountAuth } from "./auth.js";
+import { googleConfig } from "./firebase.js";
 import { valid } from "../shared/validation.js";
 import {
   init,
@@ -48,6 +49,8 @@ if (!hosted) {
 const app = express(),
   server = createServer(app),
   emit = hub(server, () => initialized);
+const google = googleConfig();
+const authOrigin = google ? "https://" + google.authDomain : null;
 app.use(
   (req, res, next) => {
     const id = randomUUID(),
@@ -68,15 +71,26 @@ app.use(
     next();
   },
   helmet({
+    ...(google
+      ? { crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" } }
+      : {}),
     contentSecurityPolicy: {
       directives: {
         "upgrade-insecure-requests": null,
+        ...(authOrigin ? { "frame-src": ["'self'", authOrigin] } : {}),
         "connect-src": [
           "'self'",
           "ws:",
           "wss:",
           "https://api.drand.sh",
           "https://api3.drand.sh",
+          ...(authOrigin
+            ? [
+                authOrigin,
+                "https://identitytoolkit.googleapis.com",
+                "https://securetoken.googleapis.com",
+              ]
+            : []),
         ],
       },
     },

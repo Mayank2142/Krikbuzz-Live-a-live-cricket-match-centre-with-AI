@@ -28,3 +28,7 @@ services:
         sync: false
       - key: CRICKETDATA_API_KEY
         sync: false
+      - key: FIREBASE_API_KEY
+        sync: false
+      - key: FIREBASE_AUTH_DOMAIN
+        sync: false

@@ -2,6 +2,14 @@
 
 ## Public deployment and evaluation
 
+### Hackathon readiness check
+
+The Chrome audit on revision `e55baeb` verified 50 WebSocket clients and 200 delivery timings. The median was 150 ms, the 95th percentile was 188 ms, and the maximum was 194 ms. The audited innings contained 128 deliveries, 104 legal balls, and a final score of 219 all out. Every delivery had validated cached AI commentary. The innings recap recorded three highlights and used a computed headline.
+
+Chrome matched 25 CricketData scorecards to the API and recovered saved real and demo scores after an offline reload. The simulator replayed missed deliveries in sequence when the connection returned. The real background wicket notification had already passed a separate Chrome check with the match tab closed.
+
+### Initial public checks
+
 [Open the live match](https://krikbuzz-live-t0rm.onrender.com). The initial public measurements below were recorded on application revision `02b06a5`. See the [connection fallback guide](docs/ENGINEERING.md#connection-fallback) for subsequent recovery behavior. The existing Singapore web and Key Value services use free plans. The active Atlas free cluster uses a dedicated user scoped to the application database and cluster. Its access list includes the two shared Render egress ranges. The application needs the private environment values on Render. Never put them in repository files.
 
 | Area | Observed on the public service |

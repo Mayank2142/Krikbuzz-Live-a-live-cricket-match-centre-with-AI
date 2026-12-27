@@ -16,6 +16,10 @@ CF_API_TOKEN=your_workers_ai_token
 
 ## What the free plan covers
 
+Common questions such as “Who is the top scorer?” and “What’s the current score?” use match data directly. This keeps the free AI allowance available for commentary, moderation, and questions that need classification.
+
+If the provider rejects the credentials with HTTP 401 or 403, the process pauses new AI requests for 15 minutes. Stored scores and validated commentary remain available. When a moderation decision is unavailable, chat returns HTTP 503 and the message is left unpublished.
+
 The server uses @cf/meta/llama-3.3-70b-instruct-fp8-fast via the [chat completions API](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/). [Workers Free](https://developers.cloudflare.com/workers-ai/platform/pricing/) includes 10,000 Neurons daily. Token usage determines Neurons. Stay on Free to avoid paid overages.
 
 The app limits new model calls per UTC day across API instances sharing a MongoDB database to 210 commentary requests, 20 headlines, 150 question classifications and 220 moderation checks. The API checks a persistent shared counter in addition to process-local limits. Standalone verification scripts use independent counters. They do not enforce an account-wide spending limit. Check Cloudflare usage, especially with other applications on the same account.

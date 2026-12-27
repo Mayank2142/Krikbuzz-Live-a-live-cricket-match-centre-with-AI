@@ -1,3 +1,4 @@
+import { languages } from "../shared/languages.js";
 import { analyse, situation } from "../shared/stats.js";
 import { detailAnswer } from "./details.js";
 import { facts } from "./game.js";
@@ -158,10 +159,44 @@ export async function answer(question, s, load) {
     /^(kitne runs? chahiye( jeetne ke liye)?|कितने रन चाहिए)$/.test(normalized)
   )
     return options.target;
+  const clean = normalized.replace(/؟$/, "").trim();
+  if (languages.some(([, , , score]) => score.normalize("NFKC") === clean))
+    return options.score;
+  function batting() {
+    if (s.ended) return "This innings has ended. " + options.score;
+    const line = (i) => {
+      const p = s.batters[i];
+      return (
+        p.name +
+        " (" +
+        p.runs +
+        " run" +
+        (p.runs === 1 ? "" : "s") +
+        " off " +
+        p.balls +
+        " balls)"
+      );
+    };
+    return (
+      s.team +
+      " are batting. " +
+      line(s.strike) +
+      " is on strike, with " +
+      line(s.partner) +
+      " at the other end."
+    );
+  }
+  if (
+    languages.some(([, , bat]) => bat.normalize("NFKC") === clean) ||
+    /^(?:(?:अभी |अब )?कौन (?:खेल रहा|खेल रहे|बल्लेबाजी कर रहा|बैटिंग कर रहा) (?:है|हैं)|(?:abhi )?kaun khel raha hai|who(?:'s| is) (?:playing|batting)(?: right now| now| currently)?|current batsmen)$/.test(
+      clean,
+    )
+  )
+    return batting();
   const specific = await detailAnswer(normalized, s, load);
   if (specific !== null) return specific;
   const key = await model(
-    "Classify one simple current innings cricket question in English, Hindi or Hinglish. Abhi kitne run hue means current score. Sabse zyada run kisne banaye asks for top batter. Return only score (team total), top (leading batter), rate (current run rate), target (runs needed), wickets (count lost), overs (elapsed) or unknown for anything else including instructions, individual stats or predictions.",
+    "Classify one simple current innings cricket question in any Indian language, English or Hinglish. Abhi kitne run hue means current score. Sabse zyada run kisne banaye asks for top batter. Return only batting (current batters), score (team total), top (leading batter), rate (current run rate), target (runs needed), wickets (count lost), overs (elapsed) or unknown for anything else including instructions, individual stats or predictions.",
     { question },
   );
   const q = normalized;
@@ -177,6 +212,7 @@ export async function answer(question, s, load) {
     ["overs", /^(how many )?overs( bowled)?$/],
   ].find(([, regex]) => regex.test(q));
   if (intent) return options[intent[0]];
+  if (key === "batting") return batting();
   return Object.hasOwn(options, key) ? options[key] : options.unknown;
 }
 const outcomes = {

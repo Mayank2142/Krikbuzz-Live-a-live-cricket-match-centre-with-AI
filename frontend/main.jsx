@@ -1,3 +1,4 @@
+import { languages } from "../shared/languages.js";
 import { useContinuity } from "./useContinuity.js";
 import { followMatch } from "./follow.js";
 import React, { useState, useEffect, useRef } from "react";
@@ -819,11 +820,17 @@ function App() {
                         value={language}
                         onChange={(e) => setLanguage(e.target.value)}
                       >
-                        <option value="en-IN">English</option>
-                        <option value="hi-IN">हिन्दी</option>
+                        {languages.map(([code, label]) => (
+                          <option key={code} value={code + "-IN"}>
+                            {label}
+                          </option>
+                        ))}
                       </select>
                     </label>
                   )}
+                  <small>
+                    Ask in your language. Answers appear in English.
+                  </small>
                   <p role="status">{listening ? "Listening…" : answer}</p>
                   <form
                     onSubmit={(e) => {

@@ -7,8 +7,15 @@ const {
   VAPID_PRIVATE_KEY: privateKey,
   VAPID_SUBJECT: subject,
 } = process.env;
-const enabled = !!(publicKey && privateKey && subject);
-if (enabled) webpush.setVapidDetails(subject, publicKey, privateKey);
+let enabled = !!(publicKey && privateKey && subject);
+if (enabled) {
+  try {
+    webpush.setVapidDetails(subject, publicKey, privateKey);
+  } catch {
+    enabled = false;
+    console.warn("Invalid VAPID settings. Push notifications disabled.");
+  }
+}
 export function validSubscription(s) {
   try {
     const u = new URL(s.endpoint);
@@ -85,4 +92,3 @@ export async function notify(b) {
   }
   await Promise.allSettled(batch);
 }
-

@@ -77,6 +77,7 @@ function App() {
     [choice, P] = useState(null),
     [stats, setStats] = useState(null),
     [refresh, refreshStats] = useState(0),
+    [resetSent, setResetSent] = useState(false),
     [recover, setRecover] = useState(false),
     [reveal, setReveal] = useState(false),
     [signup, A] = useState(false),
@@ -337,7 +338,7 @@ function App() {
     action(async () => {
       if (recover) {
         await api("/api/auth/forgot", data);
-        E("If a Firebase account exists, check your inbox for a reset link.");
+        setResetSent(true);
         return;
       }
       const session = await api(
@@ -913,6 +914,7 @@ function App() {
           E("");
           A(false);
           setRecover(false);
+          setResetSent(false);
           setReveal(false);
           dialog.current.querySelector("form")?.reset();
         }}
@@ -931,68 +933,76 @@ function App() {
           {recover ? "Reset password" : signup ? "Create account" : "Sign in"}
         </h2>
         {recover && (
-          <p>Enter your Firebase account email to request a reset link.</p>
+          <p role="status">
+            {resetSent
+              ? "If your account uses Firebase, check your inbox and spam folder. Open the latest link, choose a new password, then return here to sign in."
+              : "Enter your account email. Reset links are available for Firebase accounts only."}
+          </p>
         )}
-        <form
-          onSubmit={account}
-          key={recover ? "reset" : signup ? "join" : "login"}
-        >
-          {signup && (
+        {!resetSent && (
+          <form
+            onSubmit={account}
+            key={recover ? "reset" : signup ? "join" : "login"}
+          >
+            {signup && (
+              <label>
+                Display name
+                <input
+                  name="name"
+                  placeholder="Your name"
+                  autoComplete="nickname"
+                  required
+                  maxLength={40}
+                />
+              </label>
+            )}
             <label>
-              Display name
+              Email
               <input
-                name="name"
-                placeholder="Your name"
-                autoComplete="nickname"
+                type="email"
+                name="email"
+                placeholder="you@example.com"
+                autoComplete="username"
                 required
-                maxLength={40}
               />
             </label>
-          )}
-          <label>
-            Email
-            <input
-              type="email"
-              name="email"
-              placeholder="you@example.com"
-              autoComplete="username"
-              required
-            />
-          </label>
-          {!recover && (
-            <label>
-              Password
-              <span className="field">
-                <input
-                  name="password"
-                  aria-label="Password"
-                  type={reveal ? "text" : "password"}
-                  autoComplete={signup ? "new-password" : "current-password"}
-                  minLength={8}
-                  maxLength={256}
-                  placeholder="At least 8 characters"
-                  required
-                />
-                <button
-                  type="button"
-                  aria-pressed={reveal}
-                  onClick={() => setReveal(!reveal)}
-                >
-                  {reveal ? "Hide" : "Show"}
-                </button>
-              </span>
-            </label>
-          )}
-          <button disabled={busy}>
-            {busy
-              ? "Please wait"
-              : recover
-                ? "Send reset link"
-                : signup
-                  ? "Join"
-                  : "Sign in"}
-          </button>
-        </form>
+            {!recover && (
+              <label>
+                Password
+                <span className="field">
+                  <input
+                    name="password"
+                    aria-label="Password"
+                    type={reveal ? "text" : "password"}
+                    autoComplete={signup ? "new-password" : "current-password"}
+                    minLength={signup ? 8 : 6}
+                    maxLength={256}
+                    placeholder={
+                      signup ? "At least 8 characters" : "Your password"
+                    }
+                    required
+                  />
+                  <button
+                    type="button"
+                    aria-pressed={reveal}
+                    onClick={() => setReveal(!reveal)}
+                  >
+                    {reveal ? "Hide" : "Show"}
+                  </button>
+                </span>
+              </label>
+            )}
+            <button disabled={busy}>
+              {busy
+                ? "Please wait"
+                : recover
+                  ? "Send reset link"
+                  : signup
+                    ? "Join"
+                    : "Sign in"}
+            </button>
+          </form>
+        )}
         <span role="alert">{dialog.current?.open ? error : ""}</span>
         {!signup && !recover && (
           <button
@@ -1013,6 +1023,7 @@ function App() {
           onClick={() => {
             E("");
             setReveal(false);
+            setResetSent(false);
             A(!recover && !signup);
             setRecover(false);
           }}

@@ -27,12 +27,8 @@ export function useContinuity(anchor) {
     let round = continuing ? anchor.outageRound + 1 : firstRound(time);
     let count = continuing ? anchor.recoveryCount : 0;
     const publish = (waiting = false) =>
-      setBranch({ seq, time, rows, waiting });
+      setBranch({ seq, time, rows, waiting, extended: count > limitRounds });
     function schedule() {
-      if (count >= limitRounds) {
-        publish(true);
-        return;
-      }
       const delay = Math.max(0, release(round) - Date.now());
       timer = setTimeout(draw, Math.min(30000, delay));
     }

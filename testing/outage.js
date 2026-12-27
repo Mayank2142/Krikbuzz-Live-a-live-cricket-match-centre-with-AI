@@ -3,7 +3,6 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-import { setTimeout as sleep } from "node:timers/promises";
 
 const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
 const uri = mongo.getUri("outage");

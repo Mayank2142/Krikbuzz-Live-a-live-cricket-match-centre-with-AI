@@ -559,9 +559,11 @@ function App() {
             </div>
             {status !== "Live" && (
               <p className="recoveryNotice" role="status">
-                {b.provisional
-                  ? "Provisional score from signed public rounds. The official feed takes priority on reconnect."
-                  : "Last confirmed score."}{" "}
+                {recovery?.extended
+                  ? "Extended simulation only. These rounds exceed the official replay window."
+                  : b.provisional
+                    ? "Provisional score from signed public rounds. The official feed takes priority on reconnect."
+                    : "Last confirmed score."}{" "}
                 Picks, questions and chat resume with the match server.
               </p>
             )}

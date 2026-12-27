@@ -14,7 +14,17 @@ The browser loads Three.js when a scene approaches the viewport. The two GLBs us
 
 The live scoreboard normally receives deliveries over WebSocket. If the browser cannot open the socket, loses the connection, detects a gap or sees no ball for 6.5 seconds, it switches to **Live · HTTP backup**. The browser polls stored deliveries in batches of at most 60, about every 800 ms while visible or three seconds in a hidden tab. Chat, standings, recent commentary and the latest innings summary refresh about every five seconds. Network latency and background throttling can lengthen these intervals.
 
-Both transports use one sequence cursor. A replacement socket must deliver a valid ball before polling stops. When HTTP fails too, the last score stays visible with its timestamp and the client retries with backoff. A fresh browser without a cached score must wait for the service. Backup reads do not bypass authentication, replay writes or simulate unrecorded balls. Official delivery requires a running host and MongoDB. The simulator samples one delivery per tick using Node randomInt. It ignores any legacy schedule and clears that field from the match on the next successful tick. Historical MongoDB rows may retain obsolete fields. Public responses select known delivery fields, and the client rewrites its feed cache on load. The v4 service worker replaces the old shell. Reload previously open tabs after upgrade. Run `npm run test:outage` against the built client to exercise cache migration, app and database interruption, paused controls and ordered recovery. Run `node testing/public-deliveries.js` against a running server to check the wire format.
+HTTP and WebSocket delivery share one confirmed sequence cursor. A replacement socket must deliver a valid ball before polling stops. The v5 service worker caches the application bundle with the scoring and verification code. Reload previously open tabs after upgrading.
+
+#### Signed outage rounds
+
+- The normal simulator draws a fresh result using Node randomInt. The database stores only the next eligible emergency round number. It is the first Quicknet round at least 3.1 seconds after the confirmed ball timestamp. No future results or private seeds are transmitted.
+- The browser and server independently verify published [Quicknet](https://docs.drand.love/developer/http-api/) signatures via drand-client against pinned chain parameters. Only the round number is needed. HTTPS requests to api.drand.sh and api3.drand.sh omit cookies, bearer tokens and referrers. As with any direct HTTP request, the relay can observe the client IP. A device clock ahead of real time cannot produce a valid future signature.
+- A browser can start a provisional branch from a confirmed score up to six minutes old. It retains the last 60 provisional deliveries in memory only. New confirmed deliveries cancel outstanding relay requests and replace the branch. Full loss of internet, unsupported browser APIs or unreachable relays pause provisional progress. Relay errors retry with backoff. If the server also needs an unavailable round, it retries instead of guessing that result.
+- Server recovery reads the signed event outside the transaction. A sequence comparison rejects a competing writer. If the release threshold passes during a normal tick, rollback prevents a sequence hole. The usual transaction handles extras, wickets, innings, AI jobs and settlement. Overdue picks close before the eligible round becomes public. The server never accepts a client result.
+- Recovery records at most 120 rounds per uninterrupted backlog to bound cold-start work on free hosting. Longer provisional play is display-only. If the origin kept playing while a single client lost connectivity, the ordinary committed log wins. This mechanism applies to the simulation only.
+
+Run `npm run test:outage` after building to stop the isolated application and MongoDB separately and together. It requires internet access to Quicknet. Run `node testing/partition.js` with a running service for isolated network loss and `node testing/public-deliveries.js` for public response checks. Set `BASE_URL` to point these last two checks at a deployed service.
 
 Run `node testing/fan-flow.js` after building to simulate a blocked WebSocket, a network outage, recovery, and a silent connection with storage disabled.
 
@@ -99,7 +109,7 @@ These results cover short test runs. See the [public deployment checks](../DEPLO
 
 | Check | Result |
 | --- | --- |
-| Full isolated test run | 32 passed, including the 50-client contract test |
+| Full isolated test run | 35 passed, including the 50-client contract test |
 | Scoring coverage | 100% branches in backend/game.js and shared/stats.js for the targeted run |
 | Browser checks | Six views at eight widths from 320 to 1440 pixels. axe WCAG A/AA scan at 390 dark and 1280 light |
 | Replay | Three missed deliveries replayed before two live deliveries, maximum gap 2314 ms |

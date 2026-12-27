@@ -221,13 +221,20 @@ krikbuzz-live/
 | If this happens | What the fan sees |
 | --- | --- |
 | WebSocket fails, stalls for 6.5 seconds or skips a sequence | HTTP backup catches up from the last confirmed sequence and retries the socket with backoff. A valid socket delivery stops polling. |
-| App, database or network becomes unavailable | The last confirmed score and timestamp stay visible. Once disconnected, chat, picks and questions pause. |
+| Server or database becomes unavailable | Signed public rounds keep the provisional scoreboard moving while the browser can reach a relay. Picks, chat and questions pause. |
+| Device loses internet or neither relay responds | The latest visible score stays on screen. The app retries without inventing deliveries. |
 | Connection returns | The app requests missing deliveries after its confirmed sequence. Offline viewing requires a previous online visit that cached the app and score. |
 | Redis disconnects | Each server repairs ball gaps from MongoDB. Clients refresh transient state after both broker connections recover. |
 | AI is unavailable | Validated prior lines or templates cover commentary. Known questions use computed facts. Configured moderation returns 503 when it cannot decide. |
 | WebGL is unavailable | A 2D view preserves filters and score access. |
 
-The server draws one result per delivery inside the MongoDB transaction. No later results are generated in advance. HTTP and WebSocket replay return only public fields, even for older records. If both transports fail, the score pauses. After restart the simulator can catch up within the locked over and gives fans a fresh prediction window at the boundary. Free hosting can sleep.
+### Signed fallback for the demo
+
+The normal server draws one result at a time. After a gap, an open browser with a recent confirmed ball can continue the simulation using [drand Quicknet](https://docs.drand.love/blog/2023/10/16/quicknet-is-live/). The [verifier](shared/beacon.js) checks the signature and round before the [browser](frontend/useContinuity.js) applies the cricket rules. Neither transport sends future outcomes. No new account or API key is required.
+
+**Provisional means the score may change.** The first eligible public round falls 3.1 to 6.1 seconds after the previous delivery. Later rounds arrive every three seconds, plus network delay. The browser needs a secure context (HTTPS or localhost) and access to a relay. A disconnected device cannot fetch signed rounds. A first visit during an outage needs the app and a recent score cached in advance.
+
+MongoDB remains authoritative. After an interruption the server verifies and records up to 120 missed rounds (about six minutes) per recovery. An open page can continue beyond this window as a clearly marked simulation. Those extra deliveries are not guaranteed to enter the official record. A client-only network failure or a missed in-flight delivery may also produce a different provisional score. Predictions, chat and questions pause during provisional play. Only committed deliveries can settle picks or trigger alerts.
 
 ## Command reference
 
@@ -250,7 +257,7 @@ npm run verify
 
 - `npm test` runs the Node test suite. Integration and coverage target smaller groups. Type checking covers selected JavaScript modules.
 - `verify` builds the frontend, runs the Node suite and runs the browser fan flow. It does not include the separate outage or Redis drills.
-- `test:outage` stops and restarts only the app and MongoDB instances it creates. It checks score reconciliation and HTTP 503 during a database interruption.
+- `test:outage` stops and restarts only the app and MongoDB instances it creates. It requires internet access for signed rounds. It checks separate and simultaneous server and database failures, provisional scores, exact delivery recovery and HTTP 503.
 - Browser checks use an installed Edge browser by default. To use installed Chrome instead, set `$env:BROWSER_CHANNEL="chrome"` in PowerShell or `export BROWSER_CHANNEL=chrome` in Bash or Zsh before running them. Playwright Core does not install a browser for you.
 
 ### With the demo running in a second terminal
@@ -258,6 +265,7 @@ npm run verify
 ```sh
 npm run verify:demo
 node testing/public-deliveries.js
+node testing/partition.js
 npm run test:visuals
 npm run test:accessibility
 node testing/reconnect.js

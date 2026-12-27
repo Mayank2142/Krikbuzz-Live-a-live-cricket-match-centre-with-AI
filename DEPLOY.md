@@ -20,7 +20,15 @@ For repeat checks set `BASE_URL` to the link above without a trailing slash. Run
 
 These measurements cover a warm instance and a small sample. Sleep, cold starts, network distance, device permissions and database growth can affect future results. Monitor the free Atlas storage limit as the delivery history grows.
 
-### Confirmed deliveries only
+### Signed provisional play
+
+Revision `e805a36` ran on the existing Render Free service. The hosted browser test advanced its device clock by ten minutes and blocked only that browser's connection to the app. The confirmed cursor stayed at 4440 while two signed provisional deliveries appeared. After reconnect the browser matched stored sequence 4443. Public replay and field checks passed through 4446. The test did not interrupt other fans.
+
+For 50 connected sockets and four live deliveries each, the conservative estimated median / p95 / maximum were 221 / 347 / 350 ms. The test samples the server clock from the no-store health response header and uses a lower bound on client-minus-server clock offset. Check sample and offset logs before comparing across deployments. The JSON health contract is unchanged.
+
+Server loss, database loss and simultaneous loss were exercised on disposable infrastructure. Two provisional deliveries per drill matched the recovered round numbers and outcomes. Those checks need an accessible Quicknet relay. See [failure and recovery](README.md#failure-and-recovery) for replay limits and the difference between a service outage and an isolated client.
+
+### Previous release with confirmed deliveries only
 
 Render Free deployed `ab1bc8d`. The public check inspected the first ten historical deliveries, HTTP and WebSocket replay of 1507 through 1509, and live deliveries 1510 through 1512. No upcoming results or scheduler fields were returned. Reload previously open tabs to replace the old client. The server ignores old plans and draws each delivery individually.
 

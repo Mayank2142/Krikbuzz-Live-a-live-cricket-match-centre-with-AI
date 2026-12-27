@@ -7,7 +7,6 @@ import {
   Bell,
   BellRing,
   Activity,
-  Send,
   Mic,
   Sparkles,
   Trophy,
@@ -78,6 +77,8 @@ function App() {
     [choice, P] = useState(null),
     [stats, setStats] = useState(null),
     [refresh, refreshStats] = useState(0),
+    [recover, setRecover] = useState(false),
+    [reveal, setReveal] = useState(false),
     [signup, A] = useState(false),
     [answer, Q] = useState(""),
     [listening, setListening] = useState(false),
@@ -334,6 +335,11 @@ function App() {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.target));
     action(async () => {
+      if (recover) {
+        await api("/api/auth/forgot", data);
+        E("If a Firebase account exists, check your inbox for a reset link.");
+        return;
+      }
       const session = await api(
         "/api/auth/" + (signup ? "signup" : "login"),
         data,
@@ -891,7 +897,7 @@ function App() {
                       disabled={busy || status !== "Live"}
                       aria-label="Ask"
                     >
-                      <Send />
+                      Ask
                     </button>
                   </form>
                 </section>
@@ -903,7 +909,13 @@ function App() {
       <dialog
         ref={dialog}
         aria-labelledby="account-title"
-        onClose={() => E("")}
+        onClose={() => {
+          E("");
+          A(false);
+          setRecover(false);
+          setReveal(false);
+          dialog.current.querySelector("form")?.reset();
+        }}
       >
         <button
           aria-label="Close"
@@ -914,44 +926,102 @@ function App() {
         >
           <X />
         </button>
-        <h2 id="account-title">{signup ? "Create account" : "Sign in"}</h2>
-        <form onSubmit={account}>
+        <span className="eyebrow">KRIKBUZZ LIVE</span>
+        <h2 id="account-title">
+          {recover ? "Reset password" : signup ? "Create account" : "Sign in"}
+        </h2>
+        {recover && (
+          <p>Enter your Firebase account email to request a reset link.</p>
+        )}
+        <form
+          onSubmit={account}
+          key={recover ? "reset" : signup ? "join" : "login"}
+        >
           {signup && (
-            <input
-              name="name"
-              placeholder="Display name"
-              aria-label="Display name"
-              required
-              maxLength="40"
-            />
+            <label>
+              Display name
+              <input
+                name="name"
+                placeholder="Your name"
+                autoComplete="nickname"
+                required
+                maxLength={40}
+              />
+            </label>
           )}
-          <input
-            name="email"
-            type="email"
-            autoComplete="username"
-            placeholder="Email"
-            aria-label="Email"
-            required
-          />
-          <input
-            name="password"
-            type="password"
-            autoComplete={signup ? "new-password" : "current-password"}
-            minLength="8"
-            placeholder="Password · 8+ characters"
-            aria-label="Password"
-            required
-          />
-          <button disabled={busy}>{signup ? "Join" : "Sign in"}</button>
+          <label>
+            Email
+            <input
+              type="email"
+              name="email"
+              placeholder="you@example.com"
+              autoComplete="username"
+              required
+            />
+          </label>
+          {!recover && (
+            <label>
+              Password
+              <span className="field">
+                <input
+                  name="password"
+                  aria-label="Password"
+                  type={reveal ? "text" : "password"}
+                  autoComplete={signup ? "new-password" : "current-password"}
+                  minLength={8}
+                  maxLength={256}
+                  placeholder="At least 8 characters"
+                  required
+                />
+                <button
+                  type="button"
+                  aria-pressed={reveal}
+                  onClick={() => setReveal(!reveal)}
+                >
+                  {reveal ? "Hide" : "Show"}
+                </button>
+              </span>
+            </label>
+          )}
+          <button disabled={busy}>
+            {busy
+              ? "Please wait"
+              : recover
+                ? "Send reset link"
+                : signup
+                  ? "Join"
+                  : "Sign in"}
+          </button>
         </form>
         <span role="alert">{dialog.current?.open ? error : ""}</span>
+        {!signup && !recover && (
+          <button
+            className="accountLink"
+            disabled={busy}
+            onClick={() => {
+              E("");
+              setReveal(false);
+              setRecover(true);
+            }}
+          >
+            Forgot password?
+          </button>
+        )}
         <button
+          className="accountLink"
+          disabled={busy}
           onClick={() => {
             E("");
-            A(!signup);
+            setReveal(false);
+            A(!recover && !signup);
+            setRecover(false);
           }}
         >
-          {signup ? "Already registered? Sign in" : "Create a fan account"}
+          {recover
+            ? "Back to sign in"
+            : signup
+              ? "Already registered? Sign in"
+              : "Create a fan account"}
         </button>
       </dialog>
     </>

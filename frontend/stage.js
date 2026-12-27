@@ -87,6 +87,22 @@ export async function stage(canvas, kind, signal, fail) {
     }
     draw();
   }
+  if (isKit && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const start = performance.now(),
+      base = gltf.scene.rotation.y;
+    let frame;
+    function reveal(now) {
+      if (disposed) return;
+      const t = Math.min(1, Math.max(0, (now - start) / 1200));
+      gltf.scene.rotation.y = base - 0.85 * (1 - t) ** 3;
+      draw();
+      if (t < 1) frame = requestAnimationFrame(reveal);
+    }
+    frame = requestAnimationFrame(reveal);
+    signal.addEventListener("abort", () => cancelAnimationFrame(frame), {
+      once: true,
+    });
+  }
   const observer = new ResizeObserver(draw);
   observer.observe(canvas);
   canvas.addEventListener("webglcontextlost", fail, { signal });

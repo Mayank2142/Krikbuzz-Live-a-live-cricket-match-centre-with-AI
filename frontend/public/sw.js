@@ -1,4 +1,4 @@
-const cacheName = "krikbuzz-shell-v6";
+const cacheName = "krikbuzz-shell-v7";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     (async () => {

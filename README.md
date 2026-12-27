@@ -437,3 +437,9 @@ Check that one account matched. Sign out and sign back in. Session tokens expire
 | AI or push unavailable | Check the relevant variables, restart the app and review [AI.md](AI.md) or [DEPLOY.md](DEPLOY.md). |
 
 For more detail see [engineering checks and limitations](docs/ENGINEERING.md#original-checklist-audit) and [CI runs](https://github.com/Mayank2142/Krikbuzz-Live-a-live-cricket-match-centre-with-AI/actions).
+
+## Firebase sign-in and reset
+
+Enable Email/Password under Firebase Authentication, then set `FIREBASE_API_KEY` in the server environment and restart. Use a dedicated project with an API key restricted to Identity Toolkit. [Firebase authentication REST reference](https://firebase.google.com/docs/reference/rest/auth). The server sends new signup and Firebase login credentials to Firebase over HTTPS, checks the returned user ID and issues the usual Krikbuzz session. Firebase accounts can request a reset email from Sign in. Existing local accounts keep their local password and cannot use Firebase reset. Resetting a Firebase password does not automatically revoke existing Krikbuzz sessions. Use Sign out everywhere in settings.
+
+Run `node testing/account-ui.js` against a running demo to check the compact mobile layout. Speech recognition availability depends on the browser and language. Match answers are in English.

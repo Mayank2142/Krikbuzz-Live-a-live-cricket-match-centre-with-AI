@@ -894,3 +894,204 @@ select {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+/* Match centre and fan account */
+summary {
+  list-style: none;
+  cursor: pointer;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary:hover,
+summary:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.settings:not([open]) {
+  background: transparent;
+  border: none;
+  padding: 0 4px;
+  box-shadow: none;
+}
+.settings summary {
+  display: inline-block;
+  padding: 9px 0;
+}
+.settings[open] summary {
+  border-bottom: 3px solid #16b989;
+}
+form button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+form input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+form button[aria-label="Send message"] {
+  min-width: 70px;
+  padding: 9px 14px;
+}
+body {
+  background: #f1f5fa;
+  color: #112943;
+}
+[data-theme="dark"] body {
+  background: #081521;
+}
+[data-theme="dark"] :is(header, nav, section, dialog, .settings[open], select) {
+  background-color: #122639;
+  border-color: #344b5e;
+}
+.hero {
+  background:
+    radial-gradient(ellipse at 83% 150%, #168376 0 32%, transparent 33%),
+    linear-gradient(118deg, #091e3e, #093c54 59%, #006655);
+  box-shadow: 0 12px 30px #061e391a;
+}
+.login,
+form button:last-child {
+  background: #006653;
+  color: white;
+}
+.login:hover,
+form button:last-child:hover {
+  background: #005446;
+}
+dialog {
+  padding: 24px;
+  width: min(92%, 414px);
+  border-radius: 22px;
+  box-shadow: 0 26px 70px #04172959;
+  max-height: 90dvh;
+  overflow: auto;
+}
+dialog::backdrop {
+  background: #051628ad;
+  backdrop-filter: blur(5px);
+}
+dialog .eyebrow {
+  font-size: 12px;
+  letter-spacing: 1.6px;
+  font-weight: 800;
+  color: #00725d;
+  display: block;
+  padding: 8px 0;
+}
+[data-theme="dark"] dialog .eyebrow {
+  color: #66edcf;
+}
+dialog h2 {
+  font-size: 26px;
+  margin: 6px 0;
+}
+dialog form {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  margin: 16px 0 8px;
+}
+dialog label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+dialog form input {
+  background: white;
+  color: #000;
+  caret-color: black;
+  color-scheme: light;
+  border: 1px solid #a5baca;
+  padding: 12px;
+  font-size: 16px;
+  font-weight: 400;
+}
+dialog input::placeholder {
+  color: #546572;
+}
+dialog form input:-webkit-autofill {
+  -webkit-text-fill-color: #000;
+  box-shadow: inset 0 0 0 100px white;
+}
+dialog form button:last-child {
+  min-height: 48px;
+  background: #087157;
+  font-size: 16px;
+}
+dialog .field {
+  position: relative;
+}
+dialog .field input {
+  padding-right: 68px;
+}
+dialog .field button {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 8px;
+  background: white;
+  color: #005647;
+  min-height: 36px;
+}
+dialog .accountLink {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+}
+dialog [role="alert"] {
+  display: block;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  dialog {
+    padding: 18px;
+  }
+  form button:last-child {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  details[open] > :not(summary) {
+    animation: expandMatch 0.24s ease-out;
+  }
+  button {
+    transition:
+      background-color 0.18s,
+      box-shadow 0.18s,
+      transform 0.18s;
+  }
+  button:active:not(:disabled) {
+    scale: 0.97;
+  }
+  .hero .kit {
+    animation: kitEntrance 1.25s cubic-bezier(0.17, 0.8, 0.24, 1) both;
+  }
+  .hero .over .chip:last-of-type {
+    animation: expandMatch 0.32s ease-out;
+  }
+  @keyframes expandMatch {
+    from {
+      opacity: 0;
+      transform: translateY(-5px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes kitEntrance {
+    from {
+      opacity: 0;
+      transform: perspective(700px) translate3d(0, 16px, -110px) rotateY(-45deg)
+        rotateZ(-12deg);
+    }
+    to {
+      opacity: 1;
+      transform: perspective(700px) translateZ(0) rotateY(0);
+    }
+  }
+}

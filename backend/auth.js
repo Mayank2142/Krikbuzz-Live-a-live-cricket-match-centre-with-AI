@@ -1,3 +1,4 @@
+import { firebase } from "./firebase.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { limit } from "./limits.js";
@@ -22,6 +23,16 @@ export function mountAuth(app) {
   const random = () => randomBytes(32).toString("hex");
   const hash = promisify(scrypt);
   app.use("/api/auth", limit("auth", 30));
+  app.post("/api/auth/forgot", async (req, res) => {
+    const email = req.body?.email;
+    check(
+      valid(email, 254) && /^\S+@\S+\.\S+$/.test(email),
+      400,
+      "Enter a valid email.",
+    );
+    await firebase("sendOobCode", email.trim().toLowerCase());
+    res.json({ ok: true });
+  });
   for (const signup of [true, false])
     app.post("/api/auth/" + (signup ? "signup" : "login"), async (req, res) => {
       const { email, password, name } = req.body || {};
@@ -43,23 +54,38 @@ export function mountAuth(app) {
           400,
           "Enter a display name.",
         );
+        check(
+          !(await users.findOne({ email: key })),
+          409,
+          "Email already registered.",
+        );
         const salt = random();
         u = {
           email: key,
           name: name.trim(),
           role: "fan",
-          salt,
-          hash: (await hash(password, salt, 64)).toString("hex"),
+          ...(process.env.FIREBASE_API_KEY
+            ? { firebaseId: await firebase("signUp", key, password) }
+            : { salt, hash: (await hash(password, salt, 64)).toString("hex") }),
         };
         await users.insertOne(u);
       } else {
         u = await users.findOne({ email: key });
-        const candidate = await hash(password, u?.salt || random(), 64);
-        check(
-          u && timingSafeEqual(candidate, Buffer.from(u.hash, "hex")),
-          401,
-          "Invalid credentials",
-        );
+        if (u?.firebaseId) {
+          check(
+            (await firebase("signInWithPassword", key, password)) ===
+              u.firebaseId,
+            401,
+            "Invalid credentials",
+          );
+        } else {
+          const candidate = await hash(password, u?.salt || random(), 64);
+          check(
+            u && timingSafeEqual(candidate, Buffer.from(u.hash, "hex")),
+            401,
+            "Invalid credentials",
+          );
+        }
       }
       const token = random();
       await sessions.insertOne({

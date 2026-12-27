@@ -1,3 +1,4 @@
+import { useContinuity } from "./useContinuity.js";
 import { followMatch } from "./follow.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -85,16 +86,24 @@ function App() {
   const dialog = useRef(),
     alertRef = useRef(false),
     initialSeq = useRef(feed[0]?.seq || 0);
-  const status = transport;
+  const recovery = useContinuity(feed[0]);
+  const display = recovery?.rows.length
+    ? [...recovery.rows, ...feed].slice(0, 60)
+    : feed;
+  const status = recovery?.rows.length
+    ? recovery.waiting
+      ? "Recovery paused"
+      : "Provisional live"
+    : transport;
   const connection =
     backup && status === "Live" ? "Live · HTTP backup" : status;
-  const timeline = useTimeline(feed, status, api, read);
-  const visible = feed.filter(
+  const timeline = useTimeline(feed, status, api, read, display);
+  const visible = display.filter(
     (x) =>
       filter === "All" ||
       (filter === "Wickets" ? x.wicket : [4, 6].includes(x.result)),
   );
-  const b = feed[0],
+  const b = display[0],
     s = b?.score,
     n = b?.next,
     key = user?.id + "-" + n?.innings + "-" + n?.over,
@@ -368,7 +377,7 @@ function App() {
   const [language, setLanguage] = useState("en-IN");
   const speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   const summary = lastSummary?.summary ?? feed.find((x) => x.summary)?.summary;
-  const recent = feed
+  const recent = display
     .filter((x) => x.innings === b.innings && x.over === b.over)
     .reverse();
   return (
@@ -550,8 +559,10 @@ function App() {
             </div>
             {status !== "Live" && (
               <p className="recoveryNotice" role="status">
-                Last confirmed score. Picks, questions and chat resume when
-                live.
+                {b.provisional
+                  ? "Provisional score from signed public rounds. The official feed takes priority on reconnect."
+                  : "Last confirmed score."}{" "}
+                Picks, questions and chat resume with the match server.
               </p>
             )}
             <div className="layout">
@@ -601,7 +612,12 @@ function App() {
                               {x.score.team} · Over {x.over} · {x.overRuns} runs
                             </h3>
                           ) : null}
-                          <article data-seq={x.seq} key={x.seq}>
+                          <article
+                            data-seq={x.provisional ? undefined : x.seq}
+                            data-provisional={x.provisional ? x.seq : undefined}
+                            data-round={x.outageRound}
+                            key={x.seq}
+                          >
                             <b>{x.score.overs}</b>
                             <Chip b={x} />
                             <div>
@@ -609,7 +625,12 @@ function App() {
                                 {x.score.team} · {x.bowler && x.bowler + " to "}
                                 {x.batter}
                               </small>
-                              <div>{x.commentary}</div>
+                              <div>
+                                {x.provisional && (
+                                  <strong>Provisional / </strong>
+                                )}
+                                {x.commentary}
+                              </div>
                             </div>
                           </article>
                         </React.Fragment>

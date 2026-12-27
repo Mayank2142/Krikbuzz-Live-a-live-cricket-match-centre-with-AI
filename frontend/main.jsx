@@ -578,6 +578,21 @@ function App() {
           logout={logout}
           action={action}
         />
+        {status !== "Live" && status !== "Provisional live" && (
+          <div role="status" className="recoveryNotice">
+            {feed[0] ? (
+              <>
+                Last confirmed demo score ·{" "}
+                {new Date(feed[0].time).toLocaleString()} ·{" "}
+              </>
+            ) : null}
+            {navigator.onLine === false
+              ? "Offline · saved data"
+              : transport === "Connecting"
+                ? "Connecting · free hosting can take a minute to wake"
+                : transport}
+          </div>
+        )}
         {s && <MiniScore s={s} status={connection} />}
         {!s ? (
           <section className="skeleton" role="status">

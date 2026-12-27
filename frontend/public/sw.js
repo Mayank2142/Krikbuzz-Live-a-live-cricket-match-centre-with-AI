@@ -1,4 +1,4 @@
-const cacheName = "krikbuzz-shell-v7";
+const cacheName = "krikbuzz-shell-v8";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     (async () => {
@@ -63,10 +63,27 @@ self.addEventListener("fetch", (e) => {
       })
       .catch(() => {}),
   );
+  // Give a waking instance a short head start. Keep its refresh alive in waitUntil.
+  const response = network
+    .then(async (r) => (r.status >= 500 ? (await caches.match(key)) || r : r))
+    .catch(async () => (await caches.match(key)) || Response.error());
   e.respondWith(
-    network
-      .then(async (r) => (r.status >= 500 ? (await caches.match(key)) || r : r))
-      .catch(async () => (await caches.match(key)) || Response.error()),
+    (async () => {
+      const saved = await caches.match(key);
+      if (!saved) return response;
+      if (!home) return saved;
+      let timer;
+      try {
+        return await Promise.race([
+          response,
+          new Promise((resolve) => {
+            timer = setTimeout(() => resolve(saved), 1600);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    })(),
   );
 });
 self.addEventListener("push", (event) => {

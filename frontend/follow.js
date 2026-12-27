@@ -93,13 +93,19 @@ export function followMatch({ api, initial, status, reset, receive, sync }) {
     retryTimer = setTimeout(connect, delay + Math.random() * delay * 0.3);
     delay = Math.min(delay * 2, 15000);
   }
+  let connecting = false,
+    epoch = 0;
   async function connect() {
     retryTimer = null;
+    if (stopped || connecting) return;
+    connecting = true;
+    const connection = epoch;
     try {
       // Compare against the cursor at request time: polling may advance
       // during this request. A stale response must never rewind a live score.
       const before = cursor;
       const [match] = await api("/api/matches");
+      if (connection !== epoch) return;
       if (stopped) return;
       if (!Number.isSafeInteger(match?.seq) || match.seq < 0)
         throw Error("Invalid match");
@@ -167,11 +173,15 @@ export function followMatch({ api, initial, status, reset, receive, sync }) {
         }
       };
     } catch (error) {
-      retry(error);
+      if (connection === epoch) retry(error);
+    } finally {
+      if (connection === epoch) connecting = false;
     }
   }
   function resume() {
     if (stopped || document.hidden) return;
+    delay = 500;
+    pollDelay = 800;
     if (retryTimer) {
       clearTimeout(retryTimer);
       void connect();
@@ -182,13 +192,37 @@ export function followMatch({ api, initial, status, reset, receive, sync }) {
       void poll(++generation);
     }
   }
-  window.addEventListener("online", resume);
-  document.addEventListener("visibilitychange", resume);
+  function disconnect() {
+    if (stopped) return;
+    epoch++;
+    connecting = false;
+    detach();
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    clearTimeout(pollTimer);
+    generation++;
+    fallback = false;
+    offline();
+  }
+  function restore() {
+    if (stopped || document.hidden || navigator.onLine === false) return;
+    if (!socket && !retryTimer && !connecting) {
+      void connect();
+      return;
+    }
+    resume();
+  }
+  window.addEventListener("offline", disconnect);
+  window.addEventListener("pageshow", restore);
+  window.addEventListener("online", restore);
+  document.addEventListener("visibilitychange", restore);
   void connect();
   return () => {
     stopped = true;
-    window.removeEventListener("online", resume);
-    document.removeEventListener("visibilitychange", resume);
+    window.removeEventListener("offline", disconnect);
+    window.removeEventListener("pageshow", restore);
+    window.removeEventListener("online", restore);
+    document.removeEventListener("visibilitychange", restore);
     detach();
     clearTimeout(pollTimer);
     clearTimeout(retryTimer);

@@ -88,6 +88,32 @@ try {
   assert.equal(await value("over"), "Over 2");
   await p.locator("#restart").click();
   assert.equal(await value("score"), "0 / 0");
+  await p.locator("#settings").click();
+  await p.selectOption("#format", "1");
+  await p.selectOption("#role", "Bowl");
+  await p.check("#reduce");
+  await p.locator("#apply").click();
+  await p.locator("#pause").click();
+  await advance(1400);
+  assert.equal(await value("hit"), "Get ready");
+  await p.locator("#pause").click();
+  for (let i = 0; i < 6; i++) {
+    await untilChange("Get ready");
+    assert.equal(await value("hit"), "Release");
+    await advance(1020);
+    await p.locator("#hit").click();
+    await untilChange("Release");
+    await untilChange("In play");
+  }
+  assert.equal(await value("hit"), "Bat now");
+  await p.locator("#hit").click();
+  for (let i = 0; i < 2; i++) {
+    await untilChange("Get ready");
+    await untilChange("Swing");
+    await untilChange("In play");
+  }
+  assert.equal(await value("hit"), "New match");
+  console.log("Super over finished");
   if (process.argv.includes("--watch")) {
     await p.goto(
       (process.env.GAME_URL ||

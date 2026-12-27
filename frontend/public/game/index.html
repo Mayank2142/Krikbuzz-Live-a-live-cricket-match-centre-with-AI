@@ -169,6 +169,78 @@
         font-size: 12px;
       }
     }
+
+    select,
+    dialog {
+      color: white;
+      background: #102840;
+      border: 1px solid #47627b;
+      border-radius: 10px;
+      padding: 8px;
+      font: inherit;
+      pointer-events: auto;
+    }
+    dialog {
+      width: min(94vw, 390px);
+      max-height: 90dvh;
+      padding: 20px;
+    }
+    dialog::backdrop {
+      background: #020c20bd;
+    }
+    dialog label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 9px 0;
+    }
+    dialog a {
+      display: block;
+      color: #bdf866;
+      margin-top: 10px;
+    }
+    #tools,
+    #controls {
+      display: flex;
+      gap: 5px;
+      justify-content: center;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    #tools button {
+      padding: 7px;
+    }
+    #details,
+    #match {
+      font-size: 12px;
+      text-align: center;
+      display: block;
+      margin: 4px;
+    }
+    #controls select {
+      max-width: 46%;
+      padding: 6px;
+    }
+    @media (max-height: 600px) {
+      #tools {
+        position: absolute;
+        right: 8px;
+        top: 8px;
+      }
+      #details,
+      #match {
+        font-size: 10px;
+      }
+      footer.panel {
+        padding: 4px;
+      }
+      #meter {
+        margin: 6px 0;
+      }
+      #controls select {
+        padding: 3px;
+      }
+    }
   </style>
   <main>
     <header>
@@ -183,12 +255,96 @@
           <small id="left"></small>
         </div>
       </div>
+      <div id="tools">
+        <button id="settings">Match setup</button
+        ><button id="pause">Pause</button>
+        <dialog id="options">
+          <h2>Play Cricket</h2>
+          <label
+            >Format<select id="format">
+              <option value="0">Practice • unlimited</option>
+              <option value="1">Super Over</option>
+              <option value="2">Quick Match • 2 overs</option>
+              <option value="5">5 overs</option>
+              <option value="10">10 overs</option>
+            </select></label
+          >
+          <label
+            >Play first<select id="role">
+              <option>Bat</option>
+              <option>Bowl</option>
+            </select></label
+          >
+          <label
+            >Difficulty<select id="level">
+              <option>Easy</option>
+              <option selected>Medium</option>
+              <option>Hard</option>
+            </select></label
+          >
+          <label
+            >Team<select id="team">
+              <option>India</option>
+              <option>Australia</option>
+            </select></label
+          >
+          <label
+            >Player<select id="player">
+              <option>Arjun</option>
+              <option>Rohan</option>
+              <option>Dev</option>
+            </select></label
+          >
+          <label
+            >Graphics<select id="quality">
+              <option>Standard</option>
+              <option>Low</option>
+            </select></label
+          >
+          <label>Reduced motion<input id="reduce" type="checkbox" /></label>
+          <button id="apply">Start new match</button
+          ><button id="back">Resume</button>
+          <button id="full">Fullscreen</button>
+          <a href="/">Exit to scores</a>
+        </dialog>
+      </div>
       <div id="cue" role="status">Loading stadium…</div>
     </header>
     <footer class="panel">
       <div class="row">
         <span id="result">Night session</span
         ><small id="speed">6-ball challenge</small>
+      </div>
+      <div id="match"></div>
+      <div id="details"></div>
+      <div id="controls">
+        <select id="shot" aria-label="Shot">
+          <option>Drive</option>
+          <option>Pull</option>
+          <option>Cut</option>
+          <option>Defend</option>
+        </select>
+        <select id="line" aria-label="Line">
+          <option value="0">Middle</option>
+          <option value="-.3">Leg</option>
+          <option value=".36">Off</option>
+        </select>
+        <select id="length" aria-label="Length">
+          <option value=".72">Good length</option>
+          <option value=".88">Yorker</option>
+          <option value=".55">Short</option>
+        </select>
+        <select id="pace" aria-label="Pace">
+          <option>130</option>
+          <option>145</option>
+          <option>115</option>
+        </select>
+        <select id="type" aria-label="Delivery">
+          <option value="0">Seam</option>
+          <option value=".32">Outswing</option>
+          <option value="-.32">Inswing</option>
+          <option value=".48">Spin</option>
+        </select>
       </div>
       <div id="meter"><div id="needle"></div></div>
       <div class="row">
@@ -436,7 +592,112 @@
       };
       let total, wickets, results, over, state, time, delivery, swing, shot;
       const clamp = (x) => Math.min(1, Math.max(0, x));
+      let defending = false,
+        firstScore = null,
+        limit = 0,
+        difficulty = 1,
+        paused = false,
+        team = "India",
+        name = "Arjun",
+        personal = 0,
+        taken = 0,
+        faced = 0,
+        previous = "",
+        repeat = 0;
+      const controls = ["shot", "line", "length", "pace", "type"];
+      function configure() {
+        for (const id of controls) $(id).hidden = (id === "shot") === defending;
+        $("match").textContent =
+          team +
+          " • " +
+          name +
+          " • " +
+          (defending ? "Bowling" : "Batting") +
+          (limit ? " vs CPU" : " practice");
+      }
+      function situation() {
+        const left = limit * 6 - (over - 1) * 6 - results.length;
+        const need = firstScore === null ? 0 : firstScore + 1 - total;
+        $("details").textContent =
+          (limit ? left + " balls" : "Practice") +
+          (firstScore === null
+            ? ""
+            : " • Target " +
+              (firstScore + 1) +
+              " • RRR " +
+              (left ? Math.max(0, (need * 6) / left).toFixed(1) : "—")) +
+          " • " +
+          personal +
+          " runs (" +
+          faced +
+          ") • " +
+          taken +
+          " wkts";
+      }
+      $("team").onchange = () => {
+        $("player").replaceChildren(
+          ...($("team").value === "India"
+            ? ["Arjun", "Rohan", "Dev"]
+            : ["Jack", "Tom", "Max"]
+          ).map((x) => new Option(x, x)),
+        );
+      };
+      $("reduce").checked = matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      function pause(value) {
+        paused = value;
+        $("pause").textContent = value ? "Resume" : "Pause";
+      }
+      $("pause").onclick = () => pause(!paused);
+      $("settings").onclick = () => {
+        pause(true);
+        $("options").showModal();
+      };
+      $("options").onclose = () => pause(false);
+      $("back").onclick = () => $("options").close();
+      $("full").onclick = async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen();
+        } catch {
+          $("full").textContent = "Unavailable";
+        }
+      };
+      $("apply").onclick = () => {
+        renderer.setPixelRatio(
+          $("quality").selectedIndex ? 1 : Math.min(devicePixelRatio, 1.65),
+        );
+        resize();
+        $("options").close();
+        reset();
+        bowl();
+      };
+      function cpuSwing() {
+        const key = controls
+          .slice(1)
+          .map((id) => $(id).value)
+          .join("/");
+        repeat = key === previous ? repeat + 1 : 0;
+        previous = key;
+        const miss = Math.min(0.35, Math.abs(swing - delivery.duration));
+        const challenge =
+          Math.abs(delivery.curve) * 0.18 +
+          Math.abs(delivery.line) * 0.12 +
+          Math.abs(delivery.bounce - 0.72) * 0.27 +
+          (delivery.speed - 115) * 0.001;
+        const spread = Math.max(
+          0.055,
+          0.24 +
+            challenge -
+            difficulty * 0.055 -
+            miss * 0.46 -
+            Math.min(3, repeat) * 0.035,
+        );
+        return (rand() * 2 - 1) * spread;
+      }
       function hud() {
+        situation();
         $("score").textContent = total + " / " + wickets;
         $("left").textContent = 6 - results.length + " left";
         $("over").textContent = "Over " + over;
@@ -498,6 +759,16 @@
         hud();
       }
       function reset() {
+        pause(false);
+        firstScore = null;
+        limit = +$("format").value;
+        defending = $("role").value === "Bowl";
+        difficulty = $("level").selectedIndex;
+        team = $("team").value;
+        name = $("player").value;
+        personal = taken = faced = repeat = 0;
+        previous = "";
+        configure();
         total = wickets = 0;
         over = 1;
         results = [];
@@ -508,12 +779,14 @@
       }
       function bowl() {
         ready();
-        const speed = 102 + Math.floor(rand() * 45),
-          line = (rand() - 0.5) * 0.86,
-          bounce = 0.57 + rand() * 0.31;
+        const speed = defending
+            ? +$("pace").value
+            : 102 + Math.floor(rand() * 45),
+          line = defending ? +$("line").value : (rand() - 0.5) * 0.86,
+          bounce = defending ? +$("length").value : 0.57 + rand() * 0.31;
         delivery = {
           speed,
-          curve: (rand() - 0.5) * 0.64,
+          curve: defending ? +$("type").value : (rand() - 0.5) * 0.64,
           line,
           bounce,
           height: 0.31 + (1 - bounce) * 1.28 + rand() * 0.16,
@@ -532,8 +805,18 @@
         phase("run", "Watch the bowler", "Get ready");
       }
       function input() {
-        if (watching) return;
+        if (watching || paused) return;
         unlock();
+        if (state === "done") return reset();
+        if (state === "switch") {
+          firstScore = total;
+          total = wickets = 0;
+          over = 1;
+          results = [];
+          defending = !defending;
+          configure();
+          return bowl();
+        }
         if (state === "idle") bowl();
         else if (state === "end") {
           if (wickets >= 10) return reset();
@@ -550,6 +833,13 @@
       $("restart").onclick = reset;
       window.addEventListener("keydown", (e) => {
         if (
+          paused ||
+          watching ||
+          e.target.tagName === "SELECT" ||
+          e.target.closest("dialog")
+        )
+          return;
+        if (
           e.code === "Space" &&
           !["restart", "sound"].includes(document.activeElement.id)
         ) {
@@ -562,7 +852,21 @@
       function settle() {
         let error = swing === null ? Infinity : swing - delivery.duration,
           delta = Math.abs(error);
-        const runs =
+        if (defending) {
+          error = cpuSwing();
+          delta = Math.abs(error);
+        } else {
+          let ideal =
+            delivery.bounce < 0.63
+              ? "Pull"
+              : delivery.line > 0.21
+                ? "Cut"
+                : "Drive";
+          delta *=
+            [0.78, 1, 1.28][difficulty] *
+            ($("shot").value === ideal ? 1 : 1.18);
+        }
+        let runs =
           delta <= 0.045
             ? 6
             : delta <= 0.105
@@ -572,8 +876,14 @@
                   ? 2
                   : 1
                 : 0;
+        if (runs === 2 && delta < 0.119) runs = 3;
+        if (!defending && $("shot").value === "Defend" && swing !== null)
+          runs = delta < 0.12 ? 1 : 0;
         const out =
-          !runs && Math.abs(delivery.line) < 0.18 && delivery.height < 0.86;
+          !runs &&
+          (defending || $("shot").value !== "Defend" || delta > 0.24) &&
+          Math.abs(delivery.line) < 0.18 &&
+          delivery.height < 0.86;
         const quality =
           runs === 6
             ? "Perfect"
@@ -583,6 +893,12 @@
                 ? "Mistimed"
                 : "Missed";
         let angle = runs ? error * 6 + delivery.line * 0.55 : 0;
+        if (!defending) {
+          if ($("shot").value === "Pull") angle = -0.89;
+          if ($("shot").value === "Cut") angle = 0.93;
+          personal += runs;
+          faced++;
+        } else if (out) taken++;
         shot = {
           runs,
           out,
@@ -621,6 +937,29 @@
         if (runs || out) cheer(runs >= 4 || out);
       }
       function finish() {
+        if (
+          limit &&
+          ((results.length === 6 && over >= limit) ||
+            wickets >= (limit === 1 ? 2 : 10) ||
+            (firstScore !== null && total > firstScore))
+        ) {
+          if (firstScore === null)
+            return phase(
+              "switch",
+              "Innings complete • Target " + (total + 1),
+              defending ? "Bat now" : "Bowl now",
+            );
+          const won = defending ? total < firstScore : total > firstScore;
+          return phase(
+            "done",
+            total === firstScore
+              ? "Match tied"
+              : won
+                ? team + " win!"
+                : "Computer wins",
+            "New match",
+          );
+        }
         if (results.length === 6 || wickets >= 10) {
           phase(
             "end",
@@ -657,6 +996,7 @@
         bail.rotation.z = t * 9;
       }
       if (watching) {
+        $("tools").style.display = "none";
         document.querySelector("footer").hidden = true;
         $("sound").hidden = true;
         $("dots").hidden = true;
@@ -810,7 +1150,11 @@
       function frame(now) {
         let dt = Math.min(0.06, (now - last) / 1000);
         last = now;
-        if (!document.hidden) time += dt;
+        if (paused || document.hidden) {
+          requestAnimationFrame(frame);
+          return;
+        }
+        time += dt;
         const replay = state === "replay",
           playing = replay || state === "shot";
         cam.position.set(cam.aspect < 0.7 ? 1.18 : 2, 2.55, 6.35);
@@ -825,7 +1169,12 @@
           bowler.position.y = 0.06 + Math.abs(Math.sin(t * 13)) * 0.14;
           bowler.arms[0].rotation.x = t * pi;
           bowler.arms[1].rotation.x = Math.sin(t * 13);
-          if (t >= 1) phase("flight", "Time your shot", "Swing");
+          if (t >= 1)
+            phase(
+              "flight",
+              defending ? "Time the seam release" : "Time your shot",
+              defending ? "Release" : "Swing",
+            );
         } else if (state === "flight") {
           const d = delivery,
             t = clamp(time / d.duration),
@@ -846,7 +1195,7 @@
           bowler.arms[0].rotation.x = pi + clamp(t * 2) * 2.8;
           if (swing === null)
             $("needle").style.left = 100 * clamp(t / 1.2) + "%";
-          if (swing !== null) {
+          if (swing !== null && !defending) {
             bat.rotation.x = -0.35 + clamp((time - swing + 0.05) * 7) * 1.7;
             bat.rotation.z = 0.35;
           }
@@ -857,7 +1206,7 @@
         } else if (playing) {
           const t = clamp(time / (replay ? 2.9 : 1.48)),
             { range, angle, runs, out } = shot;
-          if (swing !== null)
+          if (swing !== null || defending)
             bat.rotation.set(
               1.32 + clamp(t * 5) * 1.55,
               0,
@@ -867,7 +1216,7 @@
             if (runs < 4) {
               const stride = t * runs;
               gait(batter, stride * 18);
-              batter.position.z = 0.14 - 19 * (1 - Math.abs(1 - stride));
+              batter.position.z = 0.14 - 19 * (1 - Math.abs(1 - (stride % 2)));
               batter.position.y =
                 0.06 + 0.1 * Math.abs(Math.sin(stride * pi * 10));
             }
@@ -911,7 +1260,7 @@
             if (out) breakWicket(clamp((t - 0.06) * 9));
           }
           if (t === 1) {
-            if (!replay && runs >= 4)
+            if (!replay && runs >= 4 && !$("reduce").checked)
               phase(
                 "replay",
                 "Slow motion • " + (runs === 6 ? "Six" : "Four"),

@@ -45,7 +45,15 @@ try {
   );
   assert.ok(matchIndex >= 0, "Provider has no scored fixtures to compare");
   const cards = page.locator(".fixtures article");
+  const moreMatches = page.getByRole("button", { name: "Show more matches" });
   const match = scores.matches[matchIndex];
+  await cards.first().waitFor();
+  assert.equal(await cards.count(), Math.min(6, scores.matches.length));
+  if (scores.matches.length > 6) {
+    await moreMatches.click();
+    assert.equal(await cards.count(), Math.min(12, scores.matches.length));
+  }
+  while ((await cards.count()) <= matchIndex) await moreMatches.click();
   await cards
     .nth(matchIndex)
     .getByRole("heading", { name: match.name })
@@ -59,11 +67,23 @@ try {
       .first()
       .waitFor();
   }
-  for (const width of [360, 1280]) {
+  for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 780 });
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth),
       width,
+    );
+    assert.ok(
+      await page
+        .locator(".fixtures")
+        .evaluate(
+          (grid) =>
+            grid.scrollWidth <= grid.clientWidth &&
+            [...grid.children].every(
+              (card) => card.scrollWidth <= card.clientWidth,
+            ),
+        ),
+      "Scorecards must fit their containers at " + width + " px",
     );
   }
   await context.setOffline(true);
@@ -74,6 +94,8 @@ try {
     .waitFor();
   const saved = await page.evaluate(() => JSON.parse(localStorage.feed)[0].seq);
   await page.getByRole("button", { name: "Current matches" }).click();
+  await cards.first().waitFor();
+  while ((await cards.count()) <= matchIndex) await moreMatches.click();
   await cards
     .nth(matchIndex)
     .getByRole("heading", { name: match.name })

@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { read, cache } from "./client.js";
+
+const pageSize = 6;
+
 export function CricketData() {
   const [page, setPage] = useState(() => read("cricketScores"));
   const [state, setState] = useState("Checking for updates…");
+  const [visible, setVisible] = useState(pageSize);
   useEffect(() => {
     const abort = new AbortController();
     let timer,
@@ -73,22 +77,27 @@ export function CricketData() {
       window.removeEventListener("offline", offline);
     };
   }, []);
+  const matches = page?.matches ?? [];
   return (
-    <section className="provider">
-      <h2>Current matches</h2>
-      <p role="status">
-        CricketData.org · {state}
-        {state === "Offline" && page ? " · last saved scores" : ""}
-      </p>
-      {page?.fetchedAt && (
-        <small>
-          Scorecards fetched {new Date(page.fetchedAt).toLocaleString()} · 16
-          minute refresh
-        </small>
-      )}
-      {page?.matches?.length === 0 && <p>No current fixtures reported.</p>}
-      <div className="fixtures">
-        {page?.matches?.map((m) => (
+    <section className="provider" aria-labelledby="current-matches-title">
+      <div className="providerHeading">
+        <h2 id="current-matches-title">Current matches</h2>
+        <p role="status">
+          CricketData.org · {state}
+          {state === "Offline" && page ? " · last saved scores" : ""}
+        </p>
+        {page?.fetchedAt && (
+          <small>
+            Last checked{" "}
+            <time dateTime={new Date(page.fetchedAt).toISOString()}>
+              {new Date(page.fetchedAt).toLocaleString()}
+            </time>
+          </small>
+        )}
+      </div>
+      {page && !matches.length && <p>No current fixtures reported.</p>}
+      <div className="fixtures" id="current-fixtures">
+        {matches.slice(0, visible).map((m) => (
           <article key={m.id}>
             <small>
               {m.format.toUpperCase()} ·{" "}
@@ -102,7 +111,7 @@ export function CricketData() {
             </small>
             <h3>{m.name}</h3>
             {m.scores.map((s, i) => (
-              <div className="row" key={i}>
+              <div className="fixtureInnings" key={i}>
                 <span>{s.inning}</span>
                 <b>
                   {s.runs}/{s.wickets} ({s.overs} ov)
@@ -113,6 +122,23 @@ export function CricketData() {
           </article>
         ))}
       </div>
+      {matches.length > 0 && (
+        <div className="fixtureFooter">
+          <small role="status">
+            Showing {Math.min(visible, matches.length)} of {matches.length}{" "}
+            matches
+          </small>
+          {visible < matches.length && (
+            <button
+              type="button"
+              aria-controls="current-fixtures"
+              onClick={() => setVisible((count) => count + pageSize)}
+            >
+              Show more matches
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }
